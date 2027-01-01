@@ -1,3 +1,21 @@
+# recv v0.1.2
+
+## Update from the terminal
+
+Run `recv update` on Linux or macOS to install a newer stable release.
+The updater verifies the archive checksum and binary version before
+replacing the standard installation. It preserves customized agent skills.
+
+**Upgrading from v0.1.1 or earlier?** Run the installer once to get the
+new command. Older versions treat `update` as a destination directory.
+
+```sh
+curl -fsSL https://github.com/Arjunsharmahehe/recv/releases/latest/download/install.sh | sh
+```
+
+The installer now explains that the Windows receiver is still pending.
+Windows users can send files from a browser.
+
 # recv v0.1.1
 
 ## Updated browser upload page

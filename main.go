@@ -110,6 +110,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if len(os.Args) == 2 && os.Args[1] == "update" {
+		if err := update(home); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	agent := flag.Bool("agent", false, "one batch with JSON events and approval on stdin")
 	install := flag.Bool("install-skill", false, "install the embedded skill in ~/.agents/skills/recv")
 	showVersion := flag.Bool("version", false, "print version")
@@ -125,7 +131,10 @@ func main() {
 	noQR := flag.Bool("no-qr", false, "hide QR code")
 	simple := flag.Bool("simple", false, "approve with y instead of a code")
 	silent := flag.Bool("no-notify", false, "disable desktop notifications")
-	flag.Usage = func() { fmt.Fprintln(os.Stderr, "Usage: recv [options] [directory]"); flag.PrintDefaults() }
+	flag.Usage = func() {
+		fmt.Fprintln(os.Stderr, "Usage: recv [options] [directory]\n       recv update  (install the latest release)")
+		flag.PrintDefaults()
+	}
 	// Allow flags on either side of the destination.
 	var dirs []string
 	for args := os.Args[1:]; len(args) > 0; {

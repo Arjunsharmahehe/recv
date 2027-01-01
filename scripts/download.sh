@@ -4,6 +4,9 @@ set -eu
 
 install_recv() (
     case "$(uname -s)" in
+        MINGW*|MSYS*|CYGWIN*|Windows*|UWIN*)
+            echo "recv for Windows has not been released yet. You can still send files from your browser." >&2
+            exit 1 ;;
         Linux) os=linux ;;
         Darwin) os=darwin ;;
         *) echo "recv requires Linux or macOS." >&2; exit 1 ;;
