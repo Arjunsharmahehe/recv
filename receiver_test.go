@@ -79,9 +79,7 @@ func TestApproval(t *testing.T) {
 			if err != nil || string(data) != want {
 				t.Fatal(name, err)
 			}
-			if info, _ := os.Stat(path); info.Mode().Perm()&0077 != 0 {
-				t.Fatal("file accessible to others")
-			}
+			checkPrivate(t, path)
 		}
 	}
 }

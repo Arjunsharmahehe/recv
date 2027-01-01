@@ -59,6 +59,13 @@ func download(client *http.Client, url string, dst io.Writer, limit int64) error
 
 func update(home string) error {
 	target := filepath.Join(home, ".local", "bin", "recv")
+	if runtime.GOOS == "windows" {
+		local := os.Getenv("LOCALAPPDATA")
+		if !filepath.IsAbs(local) {
+			return fmt.Errorf("missing LOCALAPPDATA")
+		}
+		target = filepath.Join(local, "Programs", "recv", "recv.exe")
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -95,6 +102,9 @@ func updateRelease(client *http.Client, home, target string) error {
 		return nil
 	}
 	name := fmt.Sprintf("recv_%s_%s_%s.tar.gz", release.Tag[1:], runtime.GOOS, runtime.GOARCH)
+	if runtime.GOOS == "windows" {
+		name = fmt.Sprintf("recv_%s_windows_%s.exe", release.Tag[1:], runtime.GOARCH)
+	}
 	var digest string
 	for _, a := range release.Assets {
 		if a.Name == name {
@@ -128,15 +138,30 @@ func updateRelease(client *http.Client, home, target string) error {
 	if fmt.Sprintf("sha256:%x", hash.Sum(nil)) != digest {
 		return fmt.Errorf("release checksum mismatch")
 	}
-	if err := exec.Command("tar", "-xzf", archive, "-C", dir, "recv").Run(); err != nil {
-		return fmt.Errorf("extract recv: %w", err)
+	next := archive
+	if runtime.GOOS != "windows" {
+		if err := exec.Command("tar", "-xzf", archive, "-C", dir, "recv").Run(); err != nil {
+			return fmt.Errorf("extract recv: %w", err)
+		}
+		next = filepath.Join(dir, "recv")
 	}
-	next := filepath.Join(dir, "recv")
 	out, err := exec.Command(next, "--version").Output()
 	if err != nil || string(out) != "recv "+release.Tag[1:]+"\n" {
 		return fmt.Errorf("downloaded recv failed version check")
 	}
-	if err := os.Rename(next, target); err != nil {
+	if runtime.GOOS == "windows" {
+		// A running Windows image can be renamed but cannot be overwritten.
+		backup := target + ".previous"
+		if err := os.Rename(target, backup); err != nil {
+			return err
+		}
+		if err := os.Rename(next, target); err != nil {
+			if restore := os.Rename(backup, target); restore != nil {
+				return fmt.Errorf("update failed: %v; restore %s manually: %w", err, backup, restore)
+			}
+			return err
+		}
+	} else if err := os.Rename(next, target); err != nil {
 		return err
 	}
 	fmt.Printf("Updated recv %s to %s.\n", version, release.Tag)
@@ -162,7 +187,7 @@ func refreshSkill(binary, path string) error {
 	}
 	defer os.RemoveAll(tmp)
 	cmd := exec.Command(binary, "--install-skill")
-	cmd.Env = append(os.Environ(), "HOME="+tmp)
+	cmd.Env = append(os.Environ(), "HOME="+tmp, "USERPROFILE="+tmp)
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("refresh skill: %w", err)
 	}

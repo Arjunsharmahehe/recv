@@ -31,6 +31,9 @@ type updateTransport func(*http.Request) (*http.Response, error)
 func (f updateTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestUpdate(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix-only fixture")
+	}
 	const candidate = `#!/bin/sh
 case "$1" in
     --version) echo "recv 99.0.0" ;;

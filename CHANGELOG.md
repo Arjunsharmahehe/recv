@@ -1,3 +1,21 @@
+# recv v0.2.0
+
+## Native Windows receiver
+
+Install on Windows x64 or ARM64 from PowerShell:
+
+```powershell
+irm https://github.com/Arjunsharmahehe/recv/releases/latest/download/install.ps1 | iex
+```
+
+- Receive files with the same QR code, HTTPS, terminal approval and agent workflow.
+- Run `recv --doctor` to check storage, hard links and the listening address.
+- Run `recv update` for verified updates of the standard installation.
+- Choose a local NTFS folder. Windows executables are unsigned. Portable users
+  should verify the binary with `Get-FileHash` against `SHA256SUMS`.
+
+Linux and macOS users can upgrade with `recv update` from v0.1.2.
+
 # recv v0.1.2
 
 ## Update from the terminal

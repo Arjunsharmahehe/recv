@@ -5,7 +5,7 @@ set -eu
 install_recv() (
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*|Windows*|UWIN*)
-            echo "recv for Windows has not been released yet. You can still send files from your browser." >&2
+            echo "On Windows, run install.ps1 in PowerShell instead." >&2
             exit 1 ;;
         Linux) os=linux ;;
         Darwin) os=darwin ;;

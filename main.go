@@ -9,7 +9,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
-	_ "embed"
+	"embed"
 	"encoding/hex"
 	"flag"
 	"fmt"
@@ -104,7 +104,17 @@ func token() string {
 	return hex.EncodeToString(b[:])
 }
 
+//go:embed LICENSE THIRD_PARTY_LICENSES
+var licenses embed.FS
+
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--licenses" {
+		for _, name := range []string{"LICENSE", "THIRD_PARTY_LICENSES"} {
+			data, _ := licenses.ReadFile(name)
+			fmt.Println(string(data))
+		}
+		return
+	}
 	log.SetFlags(0)
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -242,6 +252,7 @@ func main() {
 			if err != nil {
 				log.Fatal(err)
 			}
+			defer os.Remove(filepath.Dir(path))
 			defer os.Remove(path)
 		}
 		stream.emit("ready", map[string]any{

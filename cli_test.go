@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -33,6 +34,9 @@ func TestLimits(t *testing.T) {
 }
 
 func TestCleanup(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix-only fixture")
+	}
 	dir := t.TempDir()
 	for _, pid := range []int{os.Getpid(), 99999999} {
 		stage := filepath.Join(dir, fmt.Sprintf(".recv-%d-%s", pid, token()))

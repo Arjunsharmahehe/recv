@@ -13,14 +13,18 @@ import tempfile
 import urllib.error
 import urllib.request
 
-signal.alarm(30)
+if os.name != "nt":
+    signal.alarm(30)
 binary = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
-    env = dict(os.environ, HOME=tmp)
+    env = dict(os.environ, HOME=tmp, USERPROFILE=tmp)
     for _ in range(2):
         subprocess.run([binary, "--install-skill"], env=env, check=True)
-    assert (root / ".agents/skills/recv/SKILL.md").read_bytes() == Path("skills/recv/SKILL.md").read_bytes()
+    expected = Path("skills/recv/SKILL.md").read_bytes()
+    if os.name == "nt":
+        expected += Path("skills/recv/windows.md").read_bytes()
+    assert (root / ".agents/skills/recv/SKILL.md").read_bytes() == expected
     inbox = root / "incoming"
     proc = subprocess.Popen(
         [binary, "--agent", "--bind", "127.0.0.1", "-p", "0", str(inbox)],
@@ -39,7 +43,8 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         ready = event("ready")
         qr = Path(ready["qr_path"])
-        assert qr.stat().st_mode & 0o077 == 0
+        if os.name != "nt":
+            assert qr.stat().st_mode & 0o077 == 0
         assert qr.read_bytes().startswith(b"\x89PNG")
         if shutil.which("zbarimg"):
             assert subprocess.check_output(["zbarimg", "-q", "--raw", qr], text=True).strip() == ready["url"]

@@ -13,7 +13,7 @@ import (
 	"github.com/skip2/go-qrcode"
 )
 
-const version = "0.1.2"
+const version = "0.2.0"
 
 //go:embed skills/recv/SKILL.md
 var skill []byte
@@ -69,8 +69,13 @@ func qrImage(q *qrcode.QRCode) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	f, err := os.CreateTemp("", "recv-*.png")
+	dir := filepath.Join(os.TempDir(), "recv-qr-"+token())
+	if err := privateDir(dir); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(dir, "recv-*.png")
 	if err != nil {
+		os.Remove(dir)
 		return "", err
 	}
 	_, err = f.Write(png)
@@ -80,6 +85,7 @@ func qrImage(q *qrcode.QRCode) (string, error) {
 	}
 	if err != nil {
 		os.Remove(f.Name())
+		os.Remove(dir)
 		return "", err
 	}
 	return f.Name(), nil

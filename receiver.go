@@ -76,7 +76,7 @@ func (s *receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func validName(name string) bool {
-	return name != "" && name != "." && name != ".." && len(name) <= 220 && !strings.ContainsAny(name, "/\\:") &&
+	return platformNameOK(name) && name != "" && name != "." && name != ".." && len(name) <= 220 && !strings.ContainsAny(name, "/\\:") &&
 		strings.IndexFunc(name, func(c rune) bool { return !unicode.IsPrint(c) }) < 0
 }
 
@@ -247,7 +247,7 @@ func (s *receiver) upload(w http.ResponseWriter, r *http.Request) {
 func (s *receiver) save(body io.Reader, batch *batch, control *http.ResponseController) error {
 	files := batch.files
 	stage := filepath.Join(s.dir, fmt.Sprintf(".recv-%d-%s", os.Getpid(), token()))
-	if err := os.Mkdir(stage, 0700); err != nil {
+	if err := privateDir(stage); err != nil {
 		return err
 	}
 	defer os.Remove(stage)
