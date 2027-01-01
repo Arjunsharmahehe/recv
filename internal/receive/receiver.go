@@ -1,7 +1,8 @@
-package main
+package receive
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,10 +11,15 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 )
+
+//go:embed web/index.html
+var page []byte
+
+//go:embed web/commit-mono.woff2
+var monoFont []byte
 
 type file struct {
 	Name string `json:"name"`
@@ -32,11 +38,11 @@ type receiver struct {
 	limit                       int64
 	simple, notifications, once bool
 	stop                        func()
-	attempts                    map[string][]time.Time
+	offers                      attemptLimit
 	out                         io.Writer
 	timeout                     time.Duration
-	attemptsMu                  sync.Mutex
-	session                     session
+
+	session session
 }
 
 func peer(r *http.Request) string {
@@ -78,7 +84,7 @@ func validName(name string) bool {
 }
 
 func (s *receiver) offer(w http.ResponseWriter, r *http.Request) {
-	if !s.allow(peer(r)) {
+	if !s.offers.allow(peer(r), time.Now(), true) {
 		http.Error(w, "Too many requests. Wait a minute and retry.", 429)
 		return
 	}
@@ -301,28 +307,4 @@ func (s *receiver) save(body io.Reader, batch *batch, control *http.ResponseCont
 		}
 	}
 	return nil
-}
-
-func (s *receiver) allow(ip string) bool {
-	s.attemptsMu.Lock()
-	defer s.attemptsMu.Unlock()
-	if s.attempts == nil {
-		s.attempts = make(map[string][]time.Time)
-	}
-	now := time.Now()
-	for addr, times := range s.attempts {
-		for len(times) > 0 && now.Sub(times[0]) >= time.Minute {
-			times = times[1:]
-		}
-		if len(times) == 0 {
-			delete(s.attempts, addr)
-		} else {
-			s.attempts[addr] = times
-		}
-	}
-	if len(s.attempts[ip]) >= 12 {
-		return false
-	}
-	s.attempts[ip] = append(s.attempts[ip], now)
-	return true
 }

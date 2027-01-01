@@ -1,23 +1,24 @@
-package main
+package install
 
 import (
 	"bytes"
 	"crypto/sha256"
-	_ "embed"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/Arjunsharmahehe/recv/skills"
 )
 
-//go:embed skills/recv/SKILL.md
-var skill []byte
+var skill = skills.Recv()
 
 func skillPath(home string) string {
 	return filepath.Join(home, ".agents", "skills", "recv", "SKILL.md")
 }
 
-func installSkill(home string) error {
+// Skill installs the bundled agent instructions without replacing edits.
+func Skill(home string) error {
 	path := skillPath(home)
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0755); err != nil {

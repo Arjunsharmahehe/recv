@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -49,6 +50,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if shutil.which("zbarimg"):
             assert subprocess.check_output(["zbarimg", "-q", "--raw", qr], text=True).strip() == ready["url"]
         url = ready["url"]
+        assert re.fullmatch(r"/[a-km-np-z2-9]{4}/", urlsplit(url).path)
         origin = url.rsplit("/", 2)[0]
         port = int(origin.rsplit(":", 1)[1])
         cert = ssl.get_server_certificate(("127.0.0.1", port))
@@ -76,8 +78,9 @@ with tempfile.TemporaryDirectory() as tmp:
         assert request("/", base=origin)[0] == 404
         assert request("/wrong-session/", base=origin)[0] == 404
         assert request("", headers={"Host": "other.invalid"})[0] == 404
-        assert request("") == (200, Path("index.html").read_bytes())
-        assert request("commit-mono.woff2") == (200, Path("commit-mono.woff2").read_bytes())
+        assert request(urlsplit(url).path.rstrip("/").upper(), base=origin)[0] == 307
+        assert request("") == (200, Path("internal/receive/web/index.html").read_bytes())
+        assert request("commit-mono.woff2") == (200, Path("internal/receive/web/commit-mono.woff2").read_bytes())
         event("connected")
         offer = b'[{"name":"example.txt","size":3}]'
         for headers in ({}, {"Origin": "null"}, {"Origin": "https://other.invalid"}):
@@ -97,7 +100,7 @@ with tempfile.TemporaryDirectory() as tmp:
             decide("approve", current["id"])
             event("approved")
             status, key = second.result()
-            assert status == 200
+            assert status == 200 and re.fullmatch(rb"[0-9a-f]{32}", key)
             assert request("upload", b"abc", key.decode(), headers={})[0] == 403
             assert not list(inbox.iterdir())
             assert request("upload", b"abc", key.decode())[0] == 204

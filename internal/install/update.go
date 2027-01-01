@@ -1,4 +1,4 @@
-package main
+package install
 
 import (
 	"bytes"
@@ -15,6 +15,9 @@ import (
 	"strings"
 	"time"
 )
+
+// Version is the current recv release.
+const Version = "0.2.0"
 
 const latestRelease = "https://api.github.com/repos/Arjunsharmahehe/recv/releases/latest"
 
@@ -67,7 +70,8 @@ func download(client *http.Client, url string, dst io.Writer, limit int64) error
 	return err
 }
 
-func update(home string) error {
+// Update replaces the standard installation with the latest verified release.
+func Update(home string) error {
 	target := filepath.Join(home, ".local", "bin", "recv")
 	if runtime.GOOS == "windows" {
 		local := os.Getenv("LOCALAPPDATA")
@@ -92,7 +96,7 @@ func update(home string) error {
 }
 
 func updateRelease(client *http.Client, home, target string) error {
-	if err := resumeSkillRefresh(home, target, version); err != nil {
+	if err := resumeSkillRefresh(home, target, Version); err != nil {
 		return err
 	}
 	var release struct {
@@ -106,12 +110,12 @@ func updateRelease(client *http.Client, home, target string) error {
 	if err := json.Unmarshal(data.Bytes(), &release); err != nil {
 		return err
 	}
-	available, err := newer(release.Tag, version)
+	available, err := newer(release.Tag, Version)
 	if err != nil {
 		return err
 	}
 	if !available {
-		fmt.Printf("recv %s is up to date.\n", version)
+		fmt.Printf("recv %s is up to date.\n", Version)
 		return nil
 	}
 	name := fmt.Sprintf("recv_%s_%s_%s.tar.gz", release.Tag[1:], runtime.GOOS, runtime.GOARCH)
@@ -173,6 +177,6 @@ func updateRelease(client *http.Client, home, target string) error {
 	if err := resumeSkillRefresh(home, target, nextVersion); err != nil {
 		return err
 	}
-	fmt.Printf("Updated recv %s to %s.\n", version, release.Tag)
+	fmt.Printf("Updated recv %s to %s.\n", Version, release.Tag)
 	return nil
 }

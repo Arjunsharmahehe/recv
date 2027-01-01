@@ -21,7 +21,8 @@ build() {
   CGO_ENABLED=0 go build -tags nethttpomithttp2 -trimpath -buildvcs=false -ldflags="-s -w" -o "$1" .
 }
 cp README.md LICENSE THIRD_PARTY_LICENSES install.sh "$tmp/"
-cp -R skills "$tmp/"
+mkdir "$tmp/skills"
+cp -R skills/recv "$tmp/skills/"
 for target in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
   echo "Building $target"
   GOOS=${target%_*} GOARCH=${target#*_} build "$tmp/recv"
