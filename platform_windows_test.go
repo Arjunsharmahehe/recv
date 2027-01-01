@@ -99,3 +99,20 @@ func TestWindowsUpdate(t *testing.T) {
 		t.Fatal("candidate missing", err)
 	}
 }
+
+func TestWindowsRollback(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "recv.exe")
+	if err := os.WriteFile(target, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceExecutable(filepath.Join(dir, "missing.exe"), target); err == nil {
+		t.Fatal("missing executable installed")
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != "original" {
+		t.Fatal("original executable not restored", err)
+	}
+	if _, err := os.Stat(target + ".previous"); !os.IsNotExist(err) {
+		t.Fatal("backup was not moved back", err)
+	}
+}

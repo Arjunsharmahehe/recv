@@ -103,3 +103,98 @@ esac
 		})
 	}
 }
+
+// An interrupted update has already replaced the executable. A retry must
+// repair the skill even when GitHub reports no newer release.
+func TestRetrySkillRefresh(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell fixture")
+	}
+	for _, scenario := range []string{"stock", "edited", "removed"} {
+		t.Run(scenario, func(t *testing.T) {
+			home := t.TempDir()
+			if err := installSkill(home); err != nil {
+				t.Fatal(err)
+			}
+			if err := prepareSkillRefresh(home, version); err != nil {
+				t.Fatal(err)
+			}
+			binary := filepath.Join(home, "recv")
+			client := &http.Client{Transport: updateTransport(func(r *http.Request) (*http.Response, error) {
+				if r.URL.String() != latestRelease {
+					t.Fatal("unexpected download")
+				}
+				data := fmt.Sprintf(`{"tag_name":"v%s"}`, version)
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewBufferString(data))}, nil
+			})}
+			if err := updateRelease(client, home, binary); err == nil {
+				t.Fatal("missing binary did not fail refresh")
+			}
+			path := skillPath(home)
+			if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, skill) {
+				t.Fatal("failed refresh changed skill", err)
+			}
+			want := "new skill"
+			switch scenario {
+			case "edited":
+				want = "personal edits"
+				if err := os.WriteFile(path, []byte(want), 0600); err != nil {
+					t.Fatal(err)
+				}
+			case "removed":
+				if err := os.Remove(path); err != nil {
+					t.Fatal(err)
+				}
+			}
+			script := `#!/bin/sh
+set -eu
+test "$1" = --install-skill
+mkdir -p "$HOME/.agents/skills/recv"
+printf 'new skill' > "$HOME/.agents/skills/recv/SKILL.md"
+`
+			if err := os.WriteFile(binary, []byte(script), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := updateRelease(client, home, binary); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(refreshMarker(home, version)); !os.IsNotExist(err) {
+				t.Fatal("refresh marker left behind", err)
+			}
+			data, err := os.ReadFile(path)
+			if scenario == "removed" {
+				if !os.IsNotExist(err) {
+					t.Fatal("removed skill recreated", err)
+				}
+			} else if err != nil || string(data) != want {
+				t.Fatalf("skill %q, error %v", data, err)
+			}
+		})
+	}
+}
+
+func TestRejectCorruptReleaseBeforeReplacement(t *testing.T) {
+	home := t.TempDir()
+	name := "recv_99.0.0_" + runtime.GOOS + "_" + runtime.GOARCH + ".tar.gz"
+	if runtime.GOOS == "windows" {
+		name = "recv_99.0.0_windows_" + runtime.GOARCH + ".exe"
+	}
+	target := filepath.Join(home, "recv")
+	if err := os.WriteFile(target, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	metadata := fmt.Sprintf(`{"tag_name":"v99.0.0","assets":[{"name":%q,"digest":"sha256:%x"}]}`, name, sha256.Sum256([]byte("expected")))
+	client := &http.Client{Transport: updateTransport(func(r *http.Request) (*http.Response, error) {
+		data := "corrupt"
+		if r.URL.String() == latestRelease {
+			data = metadata
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewBufferString(data))}, nil
+	})}
+	if err := updateRelease(client, home, target); err == nil || err.Error() != "release checksum mismatch" {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(target); err != nil || string(data) != "original" {
+		t.Fatal("corrupt release changed installation", err)
+	}
+}

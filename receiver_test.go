@@ -50,9 +50,7 @@ func TestApproval(t *testing.T) {
 		if answer == "accept" {
 			answer = code
 		}
-		s.mu.Lock()
-		s.input <- answer
-		s.mu.Unlock()
+		s.session.decide(answer)
 		response := <-result
 		if answer == "" {
 			if response.Code != 403 {
@@ -99,10 +97,11 @@ func TestInvalidOffers(t *testing.T) {
 func TestInvalidUploads(t *testing.T) {
 	for _, scenario := range []string{"length", "interrupted", "expired", "other sender"} {
 		t.Run(scenario, func(t *testing.T) {
-			b := &batch{ip: "192.0.2.1", files: []file{{"first", 1}, {"second", 2}}, total: 3, key: "approved", expires: time.Now().Add(time.Minute)}
-			s := &receiver{dir: t.TempDir(), out: io.Discard, active: b}
+			b := &batch{ip: "192.0.2.1", files: []file{{"first", 1}, {"second", 2}}, total: 3}
+			s := &receiver{dir: t.TempDir(), out: io.Discard}
+			now := time.Now()
 			r := httptest.NewRequest("POST", "/upload", strings.NewReader("ab"))
-			r.Header.Set("X-Ticket", b.key)
+
 			want := 403
 			switch scenario {
 			case "length":
@@ -111,10 +110,12 @@ func TestInvalidUploads(t *testing.T) {
 				r.ContentLength = 3
 				want = 500
 			case "expired":
-				b.expires = time.Now().Add(-time.Second)
+				now = now.Add(-time.Minute)
 			case "other sender":
 				b.ip = "192.0.2.2"
 			}
+			s.session.offer(b, func() {})
+			r.Header.Set("X-Ticket", s.session.approve(now))
 			w := httptest.NewRecorder()
 			s.upload(w, r)
 			if w.Code != want {
@@ -128,10 +129,11 @@ func TestInvalidUploads(t *testing.T) {
 }
 
 func TestConcurrentTicketUse(t *testing.T) {
-	s := &receiver{dir: t.TempDir(), out: io.Discard, active: &batch{
+	s := &receiver{dir: t.TempDir(), out: io.Discard}
+	s.session.offer(&batch{
 		ip: "192.0.2.1", files: []file{{".env", 3}}, total: 3,
-		key: "approved", expires: time.Now().Add(time.Minute),
-	}}
+	}, func() {})
+	key := s.session.approve(time.Now())
 	original := filepath.Join(t.TempDir(), "original")
 	if err := os.WriteFile(original, []byte("keep"), 0600); err != nil {
 		t.Fatal(err)
@@ -146,7 +148,7 @@ func TestConcurrentTicketUse(t *testing.T) {
 	for range cap(results) {
 		go func() {
 			<-start
-			results <- request(s, "upload", "new", "approved").Code
+			results <- request(s, "upload", "new", key).Code
 		}()
 	}
 	close(start)
@@ -164,5 +166,34 @@ func TestConcurrentTicketUse(t *testing.T) {
 		if data, err := os.ReadFile(path); err != nil || string(data) != want {
 			t.Fatalf("unexpected contents of %s: %q, %v", path, data, err)
 		}
+	}
+}
+
+func TestAbandonedApproval(t *testing.T) {
+	var s session
+	b := &batch{ip: "192.0.2.1"}
+	offer := func() {
+		if input, closed := s.offer(b, func() {}); input == nil || closed {
+			t.Fatal("offer blocked")
+		}
+	}
+	offer()
+	old := s.approve(time.Now().Add(-time.Minute))
+	offer()
+	key := s.approve(time.Now())
+	if s.claim(b.ip, old) != nil || s.claim(b.ip, key) != b {
+		t.Fatal("expired ticket interfered with new approval")
+	}
+	if s.idleRemaining(time.Nanosecond) <= 0 {
+		t.Fatal("idle exit during upload")
+	}
+	s.finish(false)
+	offer()
+	s.approve(time.Now().Add(-time.Minute))
+	if s.idleRemaining(0) > 0 {
+		t.Fatal("abandoned ticket prevented idle exit")
+	}
+	if _, closed := s.offer(b, func() {}); !closed {
+		t.Fatal("idle session reopened")
 	}
 }
