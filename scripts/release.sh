@@ -16,11 +16,15 @@ mkdir -p "$dist"
 set --
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+# The receiver uses HTTP/1.1 over TLS. Omit the unused HTTP/2 implementation.
+build() {
+  CGO_ENABLED=0 go build -tags nethttpomithttp2 -trimpath -buildvcs=false -ldflags="-s -w" -o "$1" .
+}
 cp README.md LICENSE THIRD_PARTY_LICENSES install.sh "$tmp/"
 cp -R skills "$tmp/"
 for target in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
   echo "Building $target"
-  CGO_ENABLED=0 GOOS=${target%_*} GOARCH=${target#*_} go build -trimpath -buildvcs=false -ldflags="-s -w" -o "$tmp/recv" .
+  GOOS=${target%_*} GOARCH=${target#*_} build "$tmp/recv"
   archive="recv_${version}_${target}.tar.gz"
   set -- "$@" "$archive"
   tar -czf "$dist/$archive" -C "$tmp" recv README.md LICENSE THIRD_PARTY_LICENSES install.sh skills
@@ -28,7 +32,7 @@ done
 for arch in amd64 arm64; do
   echo "Building windows_$arch"
   exe="recv_${version}_windows_$arch.exe"
-  CGO_ENABLED=0 GOOS=windows GOARCH=$arch go build -trimpath -buildvcs=false -ldflags="-s -w" -o "$dist/$exe" .
+  GOOS=windows GOARCH=$arch build "$dist/$exe"
   set -- "$@" "$exe"
 done
 cp install.ps1 "$dist/"

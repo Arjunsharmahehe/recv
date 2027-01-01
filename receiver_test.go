@@ -94,6 +94,48 @@ func TestInvalidOffers(t *testing.T) {
 	}
 }
 
+func TestUploadBoundariesAndCollisions(t *testing.T) {
+	s := &receiver{dir: t.TempDir(), out: io.Discard}
+	for _, name := range []string{"pic.jpg", "pic (3).jpg"} {
+		if err := os.WriteFile(filepath.Join(s.dir, name), []byte("keep"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	large := strings.Repeat("x", 256<<10) + "!"
+	body := "a" + large + "bc"
+	b := &batch{ip: "192.0.2.1", total: int64(len(body)), files: []file{
+		{"pic.jpg", 1}, {"pic.jpg", 0}, {"pic.jpg", int64(len(large))},
+		{"pic (1).jpg", 1}, {"pic.jpg", 1},
+	}}
+	s.session.offer(b, func() {})
+	if w := request(s, "upload", body, s.session.approve(time.Now())); w.Code != 204 {
+		t.Fatal(w.Code, w.Body)
+	}
+	for name, want := range map[string]string{
+		"pic.jpg": "keep", "pic (1).jpg": "a", "pic (2).jpg": "",
+		"pic (3).jpg": "keep", "pic (4).jpg": large, "pic (1) (1).jpg": "b", "pic (5).jpg": "c",
+	} {
+		got, err := os.ReadFile(filepath.Join(s.dir, name))
+		if err != nil || string(got) != want {
+			t.Errorf("%s: got %d bytes, want %d: %v", name, len(got), len(want), err)
+		}
+	}
+}
+
+func TestEmptyBatchFiles(t *testing.T) {
+	s := &receiver{dir: t.TempDir(), out: io.Discard}
+	b := &batch{ip: "192.0.2.1", files: []file{{"empty", 0}, {"empty", 0}}}
+	s.session.offer(b, func() {})
+	if w := request(s, "upload", "", s.session.approve(time.Now())); w.Code != 204 {
+		t.Fatal(w.Code, w.Body)
+	}
+	for _, name := range []string{"empty", "empty (1)"} {
+		if info, err := os.Stat(filepath.Join(s.dir, name)); err != nil || info.Size() != 0 {
+			t.Error(name, info, err)
+		}
+	}
+}
+
 func TestInvalidUploads(t *testing.T) {
 	for _, scenario := range []string{"length", "interrupted", "expired", "other sender"} {
 		t.Run(scenario, func(t *testing.T) {

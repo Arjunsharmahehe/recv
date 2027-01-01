@@ -19,7 +19,7 @@ func TestReleaseVersions(t *testing.T) {
 			t.Errorf("%s: %v %v", tag, got, err)
 		}
 	}
-	for _, tag := range []string{"v1.0.0-rc1", "v1.0.0/other", "v1.0", "v-1.0.0"} {
+	for _, tag := range []string{"v1.0.0-rc1", "v1.0.0/other", "v1.0", "v-1.0.0", "2.0.0", "v02.0.0", "v+2.0.0", "v2.0.0.0", "v2..0", "v2.0.99999999999999999999"} {
 		if _, err := newer(tag, version); err == nil {
 			t.Errorf("accepted %q", tag)
 		}
