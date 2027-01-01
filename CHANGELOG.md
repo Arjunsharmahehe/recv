@@ -10,3 +10,12 @@ Initial public release for Linux and macOS on amd64 and arm64.
 
 The receiver uses a temporary self-signed certificate. Compare the displayed
 fingerprint before proceeding. The sender needs a browser on the same IPv4 subnet.
+
+## Install
+
+```sh
+curl -fsSL https://github.com/Arjunsharmahehe/recv/releases/latest/download/install.sh | sh
+```
+
+The installer prints a first-run prompt for your agent, including connectivity
+checks and a test upload. Inspect the script before running if preferred.

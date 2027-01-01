@@ -41,7 +41,7 @@ Check that the archive reports OK before extracting. On macOS use
 `shasum -a 256 <archive>` and compare to the corresponding checksum.
 The installer adds `~/.local/bin/recv` and a user-global agent skill at
 `~/.agents/skills/recv/SKILL.md`. No sudo required. Keep `~/.local/bin`
-on PATH. Restart your agent to refresh skill discovery. If using a different
+on PATH. After installation, paste the printed first-run prompt into your agent to check the firewall and receive a test image. Restart your agent to refresh skill discovery. If using a different
 skill directory, copy the included `skills/recv` folder there.
 
 Every binary embeds the skill. For a manually copied binary, run
