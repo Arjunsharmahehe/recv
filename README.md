@@ -33,7 +33,7 @@ For example, on Linux x86-64, from the download directory:
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
 mkdir recv-install
-tar -xzf recv_0.1.0_linux_amd64.tar.gz -C recv-install
+tar -xzf recv_0.1.1_linux_amd64.tar.gz -C recv-install
 ./recv-install/install.sh
 ```
 

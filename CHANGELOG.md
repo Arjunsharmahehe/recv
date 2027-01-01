@@ -1,3 +1,22 @@
+# recv v0.1.1
+
+## Updated browser upload page
+
+- Switch between warm dark and light paper themes.
+- Use the compact header and new folder icon to choose files.
+- Review long filenames more easily on phones, with file sizes on a separate line.
+- Load Commit Mono directly from the receiver, even offline.
+
+The transfer protocol and agent commands are unchanged.
+
+## Install or update
+
+```sh
+curl -fsSL https://github.com/Arjunsharmahehe/recv/releases/latest/download/install.sh | sh
+```
+
+Restart recv to use the updated page.
+
 # recv v0.1.0
 
 Initial public release for Linux and macOS on amd64 and arm64.
