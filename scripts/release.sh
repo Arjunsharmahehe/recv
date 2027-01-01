@@ -14,3 +14,6 @@ for target in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
 done
 cd dist
 sha256sum recv_"${version}"_*.tar.gz > SHA256SUMS
+sed -e "s/@VERSION@/$version/" -e '/^# INSERT_CHECKSUMS$/r SHA256SUMS' -e '/^# INSERT_CHECKSUMS$/d' ../scripts/download.sh >install.sh
+chmod +x install.sh
+sh -n install.sh

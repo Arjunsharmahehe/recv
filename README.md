@@ -9,6 +9,20 @@ account, hosted relay or internet connection is required.
 
 ## Install
 
+On Linux or macOS (Intel/AMD 64-bit and ARM64), run:
+
+```sh
+curl -fsSL https://github.com/Arjunsharmahehe/recv/releases/latest/download/install.sh | sh
+```
+
+This runs a [release installer](https://github.com/Arjunsharmahehe/recv/releases/latest/download/install.sh)
+from GitHub. It detects your platform and checks the archive against the
+SHA-256 digest embedded in that installer. Only run it if you trust the
+publisher. To inspect it first, download the script and read it before
+running `sh install.sh`.
+
+### Manual download
+
 Download the archive for your **receiver** and `SHA256SUMS` from
 [GitHub Releases](https://github.com/Arjunsharmahehe/recv/releases/latest).
 Choose `linux` or `darwin` (macOS), and `amd64` (Intel/AMD) or `arm64`
