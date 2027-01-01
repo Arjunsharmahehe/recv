@@ -4,7 +4,7 @@
 [![CI](https://github.com/Arjunsharmahehe/recv/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Arjunsharmahehe/recv/actions/workflows/ci.yml)
 [![Supported platforms: Linux, macOS, Windows](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-555)](https://github.com/Arjunsharmahehe/recv/releases/latest)
 
-Receive files from any browser on your local network. The sender scans a QR code.
+Receive files from any browser on your local network. The sender scans a QR code or types a short link.
 You review the filenames and sizes in your terminal before the upload starts.
 Files go directly to your computer.
 
@@ -32,7 +32,7 @@ Run this on the computer where you want to save the files.
 recv --once
 ```
 
-1. On the other device, join the same Wi-Fi network and scan the QR code.
+1. On the other device, join the same Wi-Fi network. Scan the QR code or type the link shown in the terminal, for example `https://192.168.1.41:8000/k7mp`.
 2. Expect a browser warning for the temporary HTTPS certificate. [Verify its fingerprint](SECURITY.md) against the terminal before sending sensitive files.
 3. Choose files and tap **Request approval**.
 4. Check the sender IP, filenames and sizes. Type the code shown in the terminal to accept, or press Enter to decline.

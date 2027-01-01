@@ -1,4 +1,4 @@
-package main
+package receive
 
 import (
 	"encoding/json"
@@ -9,8 +9,6 @@ import (
 
 	"github.com/skip2/go-qrcode"
 )
-
-const version = "0.2.0"
 
 type events struct {
 	mu  sync.Mutex

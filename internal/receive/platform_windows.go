@@ -1,7 +1,6 @@
-package main
+package receive
 
 import (
-	_ "embed"
 	"fmt"
 	"net"
 	"os"
@@ -57,23 +56,3 @@ func firewallHint(_ *net.IPNet, name string, port int) {
 // Leave crash remnants alone unless ownership and process exit can be established.
 func cleanup(string)     {}
 func notify(string, int) { fmt.Fprint(os.Stderr, "\a") }
-
-//go:embed skills/recv/windows.md
-var windowsSkill []byte
-
-func init() { skill = append(skill, windowsSkill...) }
-
-func replaceExecutable(next, target string) error {
-	// A running Windows image can be renamed but cannot be overwritten.
-	backup := target + ".previous"
-	if err := os.Rename(target, backup); err != nil {
-		return err
-	}
-	if err := os.Rename(next, target); err != nil {
-		if restore := os.Rename(backup, target); restore != nil {
-			return fmt.Errorf("update failed: %v; restore %s manually: %w", err, backup, restore)
-		}
-		return err
-	}
-	return nil
-}

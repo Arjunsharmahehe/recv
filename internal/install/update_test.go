@@ -1,4 +1,4 @@
-package main
+package install
 
 import (
 	"bytes"
@@ -20,7 +20,7 @@ func TestReleaseVersions(t *testing.T) {
 		}
 	}
 	for _, tag := range []string{"v1.0.0-rc1", "v1.0.0/other", "v1.0", "v-1.0.0"} {
-		if _, err := newer(tag, version); err == nil {
+		if _, err := newer(tag, Version); err == nil {
 			t.Errorf("accepted %q", tag)
 		}
 	}
@@ -60,7 +60,7 @@ esac
 			if err := os.WriteFile(target, []byte("original"), 0755); err != nil {
 				t.Fatal(err)
 			}
-			if err := installSkill(home); err != nil {
+			if err := Skill(home); err != nil {
 				t.Fatal(err)
 			}
 			path := filepath.Join(home, ".agents/skills/recv/SKILL.md")
@@ -113,10 +113,10 @@ func TestRetrySkillRefresh(t *testing.T) {
 	for _, scenario := range []string{"stock", "edited", "removed"} {
 		t.Run(scenario, func(t *testing.T) {
 			home := t.TempDir()
-			if err := installSkill(home); err != nil {
+			if err := Skill(home); err != nil {
 				t.Fatal(err)
 			}
-			if err := prepareSkillRefresh(home, version); err != nil {
+			if err := prepareSkillRefresh(home, Version); err != nil {
 				t.Fatal(err)
 			}
 			binary := filepath.Join(home, "recv")
@@ -124,7 +124,7 @@ func TestRetrySkillRefresh(t *testing.T) {
 				if r.URL.String() != latestRelease {
 					t.Fatal("unexpected download")
 				}
-				data := fmt.Sprintf(`{"tag_name":"v%s"}`, version)
+				data := fmt.Sprintf(`{"tag_name":"v%s"}`, Version)
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewBufferString(data))}, nil
 			})}
 			if err := updateRelease(client, home, binary); err == nil {
@@ -158,7 +158,7 @@ printf 'new skill' > "$HOME/.agents/skills/recv/SKILL.md"
 			if err := updateRelease(client, home, binary); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := os.Stat(refreshMarker(home, version)); !os.IsNotExist(err) {
+			if _, err := os.Stat(refreshMarker(home, Version)); !os.IsNotExist(err) {
 				t.Fatal("refresh marker left behind", err)
 			}
 			data, err := os.ReadFile(path)
