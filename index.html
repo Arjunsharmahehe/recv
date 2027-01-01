@@ -21,13 +21,13 @@ body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.5 "Commit Mo
 ::selection{background:var(--accent);color:var(--canvas)}
 main{max-width:532px;min-height:100svh;margin:auto;padding:0 40px 44px;border-inline:1px solid var(--line)}
 header,li,footer,.brand{display:flex;align-items:center;gap:12px}
-header{padding-top:clamp(20px,6vh,64px);margin-bottom:32px}
+header{padding-top:14px;margin-bottom:6px}
 .brand{font-size:22px;letter-spacing:-.06em;gap:10px;margin-right:auto}
 .brand svg{color:var(--accent)}
-small,h1{font:inherit;color:var(--muted);font-size:14px;letter-spacing:.05em;text-transform:uppercase}
+small{font:inherit;color:var(--muted);font-size:14px;letter-spacing:.05em;text-transform:uppercase}
 header small{font-size:12px}
-h1{margin:0 0 14px}
-p{margin:0 0 26px;text-wrap:pretty}
+h1{margin:0 0 10px;font:inherit;font-size:clamp(24px,5vw,28px);letter-spacing:-.055em;line-height:1.25}
+p{margin:0 0 26px;text-wrap:balance;font-size:15px;line-height:1.6;color:var(--muted)}
 button{cursor:pointer;font:inherit;color:inherit;padding:0;border:0;background:none;min-height:44px}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 button:disabled{cursor:default;opacity:.5}
@@ -36,11 +36,11 @@ button:disabled{cursor:default;opacity:.5}
 #theme:hover,li button:hover{color:var(--ink)}
 .wave{height:16px;margin:0 -40px 36px}
 .wave svg{display:block;color:var(--line);width:100%;height:100%}
-#drop{display:grid;width:100%;justify-items:center;gap:9px;background:var(--surface);border:1px dashed var(--muted);padding:42px 12px 36px}
+#drop{display:grid;width:100%;justify-items:center;gap:9px;background:var(--surface);border:1px dashed var(--muted);padding:40px 12px 34px}
 #drop:hover,#drop.over{background:var(--hover);border-color:var(--accent)}
-#drop svg{color:var(--accent);margin-bottom:14px}
+#drop svg{color:var(--accent);margin-bottom:16px}
 #drop span,#send,#again{background:var(--accent);color:var(--canvas);padding:11px 20px}
-#drop span:after,#send:after,#again:after{content:" →"}
+#send:after,#again:after{content:" →"}
 #drop:hover span,#send:hover,#again:hover{background:var(--ink)}
 #drop small,li small,footer small{text-transform:none;letter-spacing:0}
 #drop.compact{padding:0}
@@ -49,7 +49,9 @@ button:disabled{cursor:default;opacity:.5}
 #drop.compact span:after{content:" +"}
 ul{padding:0;margin:0;max-height:36vh;overflow:auto}
 li{border-bottom:1px solid var(--line);padding:10px 0;font-size:14px}
+li div{display:flex;flex:1;align-items:center;gap:8px;min-width:0}
 li span{overflow-wrap:anywhere;flex:1}
+li small{white-space:nowrap}
 li img{width:42px;height:42px;object-fit:cover}
 li button{font-size:22px;margin:0}
 footer{justify-content:space-between;margin-top:24px;flex-wrap:wrap}
@@ -58,15 +60,21 @@ output{display:block;font-size:14px;margin-top:16px;color:var(--accent);overflow
 progress{width:100%;accent-color:var(--accent)}
 #success h1{color:var(--accent)}
 #success h1:before{content:"✓ "}
-aside{font-size:14px;color:var(--muted);margin-top:28px}
-aside span{color:var(--accent)}
+aside{display:flex;gap:9px;align-items:center;font-size:13px;color:var(--muted);margin-top:20px}
+aside svg{flex:none;color:var(--accent)}
 @media(max-width:532px){
  main{border:0;padding-inline:24px}
+ aside{font-size:12px}
+ #drop{padding:34px 10px 28px}
  .wave{margin-inline:-24px;margin-bottom:26px}
- header{margin-bottom:20px}
+ header{padding-top:8px;margin-bottom:2px}
  footer{flex-direction:column;align-items:stretch}
- li{gap:8px}
+ li{gap:10px}
+ li div{display:block}
+ li small{display:block;font-size:12px;margin-top:2px}
+ footer{margin-top:16px}
 }
+@media(max-width:355px){header{gap:6px}header small{font-size:11px}aside{gap:7px}}
 @media(pointer:coarse){#drop small{display:none}}
 </style>
 <main>
@@ -85,12 +93,13 @@ aside span{color:var(--accent)}
 <section>
 <div id="form">
 <h1>Send files</h1>
-<p>The receiver sees file names and sizes first. Your files stay here until they approve.</p>
+<p>The receiver checks names and sizes before approving the upload.</p>
 <input type="file" multiple hidden id="picker">
 <button id="drop">
- <svg width="78" height="66" viewBox="0 0 26 22" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
-  <path d="M12 0h2v2h2v2h2v2h2v2h-2V6h-2V4h-2v10h-2V4h-2v2H8v2H6V6h2V4h2V2h2Z"/>
-  <path d="M0 13h2v6h22v-6h2v8H0zM3 10h2v2H3zM21 10h2v2h-2z"/>
+ <svg width="72" height="60" viewBox="0 0 72 60" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M5 47V11a5 5 0 0 1 5-5h15l7 7h27a5 5 0 0 1 5 5v6" fill="currentColor" fill-opacity=".12"/>
+  <path d="M5 47l4-21a5 5 0 0 1 5-4h50a4 4 0 0 1 4 5l-4 22a6 6 0 0 1-6 5H11a6 6 0 0 1-6-7Z" fill="var(--surface)"/>
+  <path d="M36 46V30m-7 7 7-7 7 7"/>
  </svg>
  <span>Choose files</span><small>or drop them here</small>
 </button>
@@ -102,7 +111,12 @@ aside span{color:var(--accent)}
 <output id="status" aria-live="polite"></output>
 <progress hidden max="100" id="meter" aria-label="Upload progress"></progress>
 </section>
-<aside><span>↳</span> Direct over HTTPS. No cloud storage.</aside>
+<aside>
+ <svg width="15" height="16" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+  <rect x="2" y="8" width="12" height="9" rx="2"/><path d="M4.5 8V5a3.5 3.5 0 0 1 7 0v3M8 11v3"/>
+ </svg>
+ Over HTTPS. No cloud storage.
+</aside>
 </main>
 <script>
 const $ = id => document.getElementById(id)
@@ -143,7 +157,9 @@ function render(){
   remove.setAttribute('aria-label','Remove '+f.name)
   remove.disabled=!!current
   remove.onclick=()=>{files.splice(i,1);message.textContent='';render()}
-  row.append(name,bytes,remove)
+  const details=document.createElement('div')
+  details.append(name,bytes)
+  row.append(details,remove)
   list.append(row)
  })
  drop.classList.toggle('compact',!!files.length)
