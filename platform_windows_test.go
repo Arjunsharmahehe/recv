@@ -4,19 +4,20 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"fmt"
-	"golang.org/x/sys/windows"
 	"io"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 func TestWindowsNames(t *testing.T) {
-	for _, name := range []string{"CON", "nul.txt", "COM1", "a:stream", "name.", "name ", "a?", "<x>", "a|b", "a*"} {
+	for _, name := range []string{"CON", "nul.txt", "COM1.backup.txt", "PRN .log", "LPT1.bin", "COM1", "a:stream", "name.", "name ", "a?", "<x>", "a|b", "a*"} {
 		if validName(name) {
 			t.Errorf("accepted %q", name)
 		}
@@ -36,9 +37,26 @@ func checkPrivate(t *testing.T, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	acl := sd.String()
-	if strings.Count(acl, "(A;") != 2 || !strings.Contains(acl, user.User.Sid.String()) || !strings.Contains(acl, ";;;SY)") {
-		t.Fatalf("unexpected ACL %s", acl)
+	// Windows can render the same SID as an alias (e.g. LA) or a number.
+	acl, _, err := sd.DACL()
+	if err != nil || acl == nil || acl.AceCount != 2 {
+		t.Fatalf("unexpected ACL %s: %v", sd.String(), err)
+	}
+	var hasUser, hasSystem bool
+	for i := uint32(0); i < 2; i++ {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		if err := windows.GetAce(acl, i, &ace); err != nil {
+			t.Fatal(err)
+		}
+		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE {
+			t.Fatalf("unexpected ACL %s", sd.String())
+		}
+		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
+		hasUser = hasUser || sid.Equals(user.User.Sid)
+		hasSystem = hasSystem || sid.IsWellKnown(windows.WinLocalSystemSid)
+	}
+	if !hasUser || !hasSystem {
+		t.Fatalf("unexpected ACL %s", sd.String())
 	}
 }
 

@@ -43,7 +43,11 @@ func privateDir(path string) error {
 }
 
 func platformNameOK(name string) bool {
-	return filepath.IsLocal(name) && !strings.ContainsAny(name, "<>\x22|?*") && strings.TrimRight(name, " .") == name
+	// Windows versions disagree on reserved devices with extensions.
+	// Check the bare stem as well and allow dotfiles such as .env.
+	stem, _, _ := strings.Cut(name, ".")
+	stem = strings.TrimRight(stem, " ")
+	return (stem == "" || filepath.IsLocal(stem)) && filepath.IsLocal(name) && !strings.ContainsAny(name, "<>\x22|?*") && strings.TrimRight(name, " .") == name
 }
 
 func firewallHint(_ *net.IPNet, name string, port int) {
