@@ -29,7 +29,7 @@ def transfer(browser, width):
             errors, uploads = [], []
             page.on("pageerror", errors.append)
             page.on("request", lambda r: uploads.append(r.url) if r.url.endswith("/upload") else None)
-            page.goto(url)
+            page.goto(url.rstrip("/") if width == 360 else url)
             event("connected")
             files = {".env": b"TEST=1\n", "long-" * 25 + ".bin": bytes(range(256))}
             with page.expect_file_chooser() as chooser:

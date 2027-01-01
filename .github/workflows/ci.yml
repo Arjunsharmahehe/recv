@@ -65,7 +65,7 @@ jobs:
           go-version-file: go.mod
       - name: Check formatting, module files and shell scripts
         run: |
-          unformatted=$(gofmt -l *.go)
+          unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
           if [[ -n "$unformatted" ]]; then echo "$unformatted"; exit 1; fi
           go mod tidy -diff
           shellcheck install.sh scripts/*.sh

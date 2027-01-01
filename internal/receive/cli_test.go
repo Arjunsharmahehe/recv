@@ -1,4 +1,4 @@
-package main
+package receive
 
 import (
 	"context"
@@ -28,7 +28,7 @@ func TestLimits(t *testing.T) {
 			t.Fatal(i)
 		}
 	}
-	if request(s, "offer", manifest, "").Code != 429 || !s.allow("another") {
+	if request(s, "offer", manifest, "").Code != 429 || !s.offers.allow("another", time.Now(), true) {
 		t.Fatal("per-IP rate limit")
 	}
 }

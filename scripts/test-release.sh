@@ -20,7 +20,8 @@ for target in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
   mkdir "$root/$target"
   tar -xzf "$DIST_DIR/$name" -C "$root/$target"
   test -x "$root/$target/recv"
-  for file in README.md LICENSE THIRD_PARTY_LICENSES install.sh skills/recv/SKILL.md; do
+  test ! -e "$root/$target/skills/embed.go"
+  for file in README.md LICENSE THIRD_PARTY_LICENSES install.sh skills/recv/SKILL.md skills/recv/windows.md; do
     cmp "$file" "$root/$target/$file"
   done
   go version -m "$root/$target/recv" > "$root/build"
