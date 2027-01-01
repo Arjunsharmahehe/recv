@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -27,6 +27,15 @@ jobs:
       - run: go vet ./...
       - run: go test -race -shuffle=on -timeout=2m ./...
       - run: go build -trimpath -o recv .
+        if: runner.os != 'Windows'
+      - name: Test native Windows installation and transfer
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          go build -trimpath -o recv.exe .
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/test-install.ps1
+          python scripts/smoke.py ./recv.exe
       - name: Enable QR decoding
         if: runner.os == 'Linux'
         run: |
@@ -34,6 +43,7 @@ jobs:
           sudo apt-get install -y zbar-tools
           command -v zbarimg
       - run: python3 scripts/smoke.py ./recv
+        if: runner.os != 'Windows'
       - name: Test browser denial, retry and transfer
         if: runner.os == 'Linux'
         run: |

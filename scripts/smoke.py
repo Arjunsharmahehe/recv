@@ -1,6 +1,7 @@
 """Exercise the release binary's agent protocol on loopback only."""
 import concurrent.futures
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -10,17 +11,20 @@ import ssl
 import subprocess
 import sys
 import tempfile
-import urllib.error
-import urllib.request
+from urllib.parse import urlsplit
 
-signal.alarm(30)
+if os.name != "nt":
+    signal.alarm(30)
 binary = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
-    env = dict(os.environ, HOME=tmp)
+    env = dict(os.environ, HOME=tmp, USERPROFILE=tmp)
     for _ in range(2):
         subprocess.run([binary, "--install-skill"], env=env, check=True)
-    assert (root / ".agents/skills/recv/SKILL.md").read_bytes() == Path("skills/recv/SKILL.md").read_bytes()
+    expected = Path("skills/recv/SKILL.md").read_bytes()
+    if os.name == "nt":
+        expected += Path("skills/recv/windows.md").read_bytes()
+    assert (root / ".agents/skills/recv/SKILL.md").read_bytes() == expected
     inbox = root / "incoming"
     proc = subprocess.Popen(
         [binary, "--agent", "--bind", "127.0.0.1", "-p", "0", str(inbox)],
@@ -39,7 +43,8 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         ready = event("ready")
         qr = Path(ready["qr_path"])
-        assert qr.stat().st_mode & 0o077 == 0
+        if os.name != "nt":
+            assert qr.stat().st_mode & 0o077 == 0
         assert qr.read_bytes().startswith(b"\x89PNG")
         if shutil.which("zbarimg"):
             assert subprocess.check_output(["zbarimg", "-q", "--raw", qr], text=True).strip() == ready["url"]
@@ -52,14 +57,18 @@ with tempfile.TemporaryDirectory() as tmp:
         context = ssl.create_default_context(cadata=cert)
 
         def request(route, data=None, ticket="", *, base=url, headers=None):
-            req = urllib.request.Request(base + route, data, {"X-Ticket": ticket})
-            for name, value in ({"Origin": origin} if headers is None else headers).items():
-                req.add_header(name, value)
+            # urllib forces Connection: close. On Windows, a close with an
+            # unread POST body can reset the socket before the 403 arrives.
+            # Use HTTP/1.1 defaults and close only after reading the response.
+            conn = http.client.HTTPSConnection("127.0.0.1", port, context=context, timeout=8)
+            fields = {"Origin": origin} if headers is None else headers
             try:
-                with urllib.request.urlopen(req, context=context, timeout=8) as response:
+                conn.request("GET" if data is None else "POST", urlsplit(base + route).path,
+                             body=data, headers={"X-Ticket": ticket, **fields})
+                with conn.getresponse() as response:
                     return response.status, response.read()
-            except urllib.error.HTTPError as error:
-                return error.code, b""
+            finally:
+                conn.close()
 
         assert request("/", base=origin)[0] == 404
         assert request("/wrong-session/", base=origin)[0] == 404

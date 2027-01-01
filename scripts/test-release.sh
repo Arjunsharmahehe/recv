@@ -11,7 +11,7 @@ version=${version#recv }
 touch "$DIST_DIR/recv_${version}_stale.tar.gz"
 ./scripts/release.sh
 (cd "$DIST_DIR" && sha256sum -c SHA256SUMS)
-test "$(wc -l < "$DIST_DIR/SHA256SUMS")" -eq 4
+test "$(wc -l < "$DIST_DIR/SHA256SUMS")" -eq 6
 for target in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
   name="recv_${version}_${target}.tar.gz"
   line=$(cd "$DIST_DIR" && sha256sum "$name")
@@ -26,6 +26,15 @@ for target in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
   go version -m "$root/$target/recv" > "$root/build"
   grep -Fq "GOOS=${target%_*}" "$root/build"
   grep -Fq "GOARCH=${target#*_}" "$root/build"
+done
+
+cmp install.ps1 "$DIST_DIR/install.ps1"
+for arch in amd64 arm64; do
+  exe="recv_${version}_windows_$arch.exe"
+  go version -m "$DIST_DIR/$exe" > "$root/build"
+  grep -Fq "GOOS=windows" "$root/build"
+  grep -Fq "GOARCH=$arch" "$root/build"
+  grep -Fq "$exe" "$DIST_DIR/SHA256SUMS"
 done
 
 export HOME="$root/home" PATH="$root:$PATH" version
@@ -54,7 +63,7 @@ if sh < "$DIST_DIR/install.sh" 2>"$root/error"; then
   echo "Unexpected Windows installation" >&2
   exit 1
 fi
-grep -q 'Windows has not been released yet' "$root/error"
+grep -q 'install.ps1 in PowerShell' "$root/error"
 rm "$root/uname"
 if CORRUPT=yes sh < "$DIST_DIR/install.sh" 2>"$root/error"; then
   echo "Accepted corrupted download" >&2
