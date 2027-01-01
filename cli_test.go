@@ -58,14 +58,15 @@ func TestCleanup(t *testing.T) {
 func TestIdle(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	s := &receiver{out: io.Discard, last: time.Now(), active: &batch{}}
+	s := &receiver{out: io.Discard}
+	s.session.offer(&batch{}, func() {})
 	go s.watchIdle(ctx, time.Millisecond, cancel)
 	select {
 	case <-ctx.Done():
 		t.Fatal("active transfer expired")
 	case <-time.After(15 * time.Millisecond):
 	}
-	s.release()
+	s.session.finish(false)
 	select {
 	case <-ctx.Done():
 	case <-time.After(time.Second):

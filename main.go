@@ -276,7 +276,7 @@ func main() {
 	receiver := &receiver{
 		events: stream, dir: dest, out: out, interactive: interactive,
 		timeout: 5 * time.Minute, limit: limit, simple: *simple, notifications: !*silent,
-		last: time.Now(), once: *once, stop: stop,
+		session: session{last: time.Now()}, once: *once, stop: stop,
 	}
 	if *idle > 0 {
 		go receiver.watchIdle(ctx, *idle, stop)
@@ -284,14 +284,7 @@ func main() {
 	go func() {
 		scanner := bufio.NewScanner(os.Stdin)
 		for scanner.Scan() {
-			receiver.mu.Lock()
-			if input := receiver.input; input != nil {
-				select {
-				case input <- strings.TrimSpace(scanner.Text()):
-				default:
-				}
-			}
-			receiver.mu.Unlock()
+			receiver.session.decide(strings.TrimSpace(scanner.Text()))
 		}
 		stop()
 	}()

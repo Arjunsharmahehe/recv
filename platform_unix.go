@@ -74,3 +74,5 @@ func notify(ip string, count int) {
 	defer cancel()
 	exec.CommandContext(ctx, "notify-send", "recv", fmt.Sprintf("%d file(s) from %s awaiting approval", count, ip)).Run()
 }
+
+func replaceExecutable(next, target string) error { return os.Rename(next, target) }

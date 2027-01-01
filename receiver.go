@@ -20,26 +20,23 @@ type file struct {
 	Size int64  `json:"size"`
 }
 type batch struct {
-	id      string
-	files   []file
-	total   int64
-	ip, key string
-	expires time.Time
+	id    string
+	files []file
+	total int64
+	ip    string
 }
 type receiver struct {
-	events                              *events
-	interactive                         bool
-	dir                                 string
-	input                               chan string
-	limit                               int64
-	simple, notifications, once, closed bool
-	stop                                func()
-	last                                time.Time
-	attempts                            map[string][]time.Time
-	out                                 io.Writer
-	timeout                             time.Duration
-	mu                                  sync.Mutex
-	active                              *batch
+	events                      *events
+	interactive                 bool
+	dir                         string
+	limit                       int64
+	simple, notifications, once bool
+	stop                        func()
+	attempts                    map[string][]time.Time
+	out                         io.Writer
+	timeout                     time.Duration
+	attemptsMu                  sync.Mutex
+	session                     session
 }
 
 func peer(r *http.Request) string {
@@ -112,39 +109,33 @@ func (s *receiver) offer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Insufficient storage on receiver.", 507)
 		return
 	}
-	s.mu.Lock()
-	if s.closed {
-		s.mu.Unlock()
+	code := token()[:4]
+	input, closed := s.session.offer(b, func() {
+		fmt.Fprintf(s.out, "\nIncoming transfer from %s\n", b.ip)
+		for i, f := range b.files {
+			fmt.Fprintf(s.out, "  %d  %q  %s%s\n", i+1, f.Name, human(f.Size), warning(f.Name))
+		}
+		fmt.Fprintf(s.out, "Total %s · Available %s\n", human(b.total), human(free))
+		if s.simple {
+			code = "y"
+			fmt.Fprint(s.out, "Accept transfer? [y/N] ")
+		} else {
+			fmt.Fprintf(s.out, "Type %s to accept, anything else to decline > ", code)
+		}
+		if s.events != nil {
+			b.id = token()
+			code = "approve " + b.id
+			s.events.emit("offer", map[string]any{"id": b.id, "ip": b.ip, "files": b.files, "bytes": b.total})
+		}
+	})
+	if closed {
 		http.Error(w, "Session ended.", 410)
 		return
 	}
-	if a := s.active; a != nil && (a.expires.IsZero() || time.Now().Before(a.expires)) {
-		s.mu.Unlock()
+	if input == nil {
 		http.Error(w, "Receiver busy. Try again shortly.", 409)
 		return
 	}
-	s.active = b
-	s.last = time.Now()
-	input := make(chan string, 1)
-	code := token()[:4]
-	fmt.Fprintf(s.out, "\nIncoming transfer from %s\n", b.ip)
-	for i, f := range b.files {
-		fmt.Fprintf(s.out, "  %d  %q  %s%s\n", i+1, f.Name, human(f.Size), warning(f.Name))
-	}
-	fmt.Fprintf(s.out, "Total %s · Available %s\n", human(b.total), human(free))
-	if s.simple {
-		code = "y"
-		fmt.Fprint(s.out, "Accept transfer? [y/N] ")
-	} else {
-		fmt.Fprintf(s.out, "Type %s to accept, anything else to decline > ", code)
-	}
-	if s.events != nil {
-		b.id = token()
-		code = "approve " + b.id
-		s.events.emit("offer", map[string]any{"id": b.id, "ip": b.ip, "files": b.files, "bytes": b.total})
-	}
-	s.input = input
-	s.mu.Unlock()
 	if s.notifications {
 		go notify(b.ip, len(b.files))
 	}
@@ -160,17 +151,12 @@ func (s *receiver) offer(w http.ResponseWriter, r *http.Request) {
 			if strings.EqualFold(answer, code) {
 				if free, err := available(s.dir); err != nil || free < b.total {
 					fmt.Fprintln(s.out, "Insufficient storage.")
-					s.release()
+					s.session.finish(false)
 					s.events.emit("failed", map[string]any{"reason": "insufficient storage"})
 					http.Error(w, "Insufficient storage on receiver.", 507)
 					return
 				}
-				key := token()
-				s.mu.Lock()
-				s.input = nil
-				b.key = key
-				b.expires = time.Now().Add(time.Minute)
-				s.mu.Unlock()
+				key := s.session.approve(time.Now())
 				s.events.emit("approved", map[string]any{"id": b.id})
 				fmt.Fprintln(s.out, "Approved. Waiting for upload…")
 				fmt.Fprint(w, key)
@@ -189,29 +175,17 @@ func (s *receiver) offer(w http.ResponseWriter, r *http.Request) {
 		}
 		break
 	}
-	s.release()
-}
-
-func (s *receiver) release() {
-	s.mu.Lock()
-	s.input = nil
-	s.last = time.Now()
-	s.active = nil
-	s.mu.Unlock()
+	s.session.finish(false)
 }
 
 func (s *receiver) upload(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	b := s.active
-	if b == nil || b.key == "" || b.key != r.Header.Get("X-Ticket") || b.ip != peer(r) || !time.Now().Before(b.expires) {
-		s.mu.Unlock()
+	b := s.session.claim(peer(r), r.Header.Get("X-Ticket"))
+	if b == nil {
 		http.Error(w, "Approval missing or expired.", 403)
 		return
 	}
-	b.key = ""
-	b.expires = time.Time{}
-	s.mu.Unlock()
-	defer s.release()
+	endSession := false
+	defer func() { s.session.finish(endSession) }()
 	if r.ContentLength != b.total {
 		s.events.emit("failed", map[string]any{"id": b.id, "reason": "length mismatch"})
 		http.Error(w, "File sizes changed. Request approval again.", 400)
@@ -232,9 +206,7 @@ func (s *receiver) upload(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(s.out, "✓ Received %d file(s) · %s in %.2fs · %s\n", len(b.files), human(b.total), time.Since(started).Seconds(), s.dir)
 	if s.once {
 		w.Header().Set("X-Session-Ended", "yes")
-		s.mu.Lock()
-		s.closed = true
-		s.mu.Unlock()
+		endSession = true
 		defer s.stop()
 	} else {
 		fmt.Fprintln(s.out, "Waiting for files…")
@@ -316,8 +288,8 @@ func (s *receiver) save(body io.Reader, batch *batch, control *http.ResponseCont
 }
 
 func (s *receiver) allow(ip string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.attemptsMu.Lock()
+	defer s.attemptsMu.Unlock()
 	if s.attempts == nil {
 		s.attempts = make(map[string][]time.Time)
 	}

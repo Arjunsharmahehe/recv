@@ -82,6 +82,9 @@ func update(home string) error {
 }
 
 func updateRelease(client *http.Client, home, target string) error {
+	if err := resumeSkillRefresh(home, target, version); err != nil {
+		return err
+	}
 	var release struct {
 		Tag    string `json:"tag_name"`
 		Assets []struct{ Name, Digest string }
@@ -149,47 +152,17 @@ func updateRelease(client *http.Client, home, target string) error {
 	if err != nil || string(out) != "recv "+release.Tag[1:]+"\n" {
 		return fmt.Errorf("downloaded recv failed version check")
 	}
-	if runtime.GOOS == "windows" {
-		// A running Windows image can be renamed but cannot be overwritten.
-		backup := target + ".previous"
-		if err := os.Rename(target, backup); err != nil {
-			return err
-		}
-		if err := os.Rename(next, target); err != nil {
-			if restore := os.Rename(backup, target); restore != nil {
-				return fmt.Errorf("update failed: %v; restore %s manually: %w", err, backup, restore)
-			}
-			return err
-		}
-	} else if err := os.Rename(next, target); err != nil {
+	nextVersion := release.Tag[1:]
+	if err := prepareSkillRefresh(home, nextVersion); err != nil {
+		return err
+	}
+	if err := replaceExecutable(next, target); err != nil {
+		os.Remove(refreshMarker(home, nextVersion))
+		return err
+	}
+	if err := resumeSkillRefresh(home, target, nextVersion); err != nil {
 		return err
 	}
 	fmt.Printf("Updated recv %s to %s.\n", version, release.Tag)
-	path := filepath.Join(home, ".agents", "skills", "recv", "SKILL.md")
-	old, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if !bytes.Equal(old, skill) {
-		fmt.Println("Kept your customized recv skill.")
-		return nil
-	}
-	return refreshSkill(target, path)
-}
-
-func refreshSkill(binary, path string) error {
-	tmp, err := os.MkdirTemp(filepath.Dir(path), ".update-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(tmp)
-	cmd := exec.Command(binary, "--install-skill")
-	cmd.Env = append(os.Environ(), "HOME="+tmp, "USERPROFILE="+tmp)
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("refresh skill: %w", err)
-	}
-	return os.Rename(filepath.Join(tmp, ".agents", "skills", "recv", "SKILL.md"), path)
+	return nil
 }

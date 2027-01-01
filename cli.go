@@ -1,16 +1,12 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"net"
 	"os"
-
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"time"
 )
 
 func human(n int64) string {
@@ -91,38 +87,6 @@ func doctor(network *net.IPNet, dir string, port int) bool {
 	firewallHint(network, name, port)
 	fmt.Println("Remote reachability requires a second device on the same network.")
 	return ok
-}
-
-func (s *receiver) watchIdle(ctx context.Context, timeout time.Duration, stop func()) {
-	timer := time.NewTimer(timeout)
-	defer timer.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-timer.C:
-			s.mu.Lock()
-			remaining := timeout - time.Since(s.last)
-			if b := s.active; b != nil {
-				if b.expires.IsZero() || time.Now().Before(b.expires) {
-					remaining = timeout
-				} else {
-					s.active = nil
-				}
-			}
-			if remaining <= 0 {
-				s.closed = true
-			}
-			s.mu.Unlock()
-			if remaining <= 0 {
-				s.events.emit("idle_timeout", nil)
-				fmt.Fprintln(s.out, "Idle timeout reached.")
-				stop()
-				return
-			}
-			timer.Reset(remaining)
-		}
-	}
 }
 
 func warning(name string) string {
