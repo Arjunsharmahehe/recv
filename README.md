@@ -162,8 +162,22 @@ go build -trimpath -ldflags="-s -w" -o recv .
 ```
 
 Run `go test -race ./...`, `go vet ./...` and `python3 scripts/smoke.py ./recv`
-to exercise the agent protocol on loopback. Build release archives and
-checksums on Linux with `./scripts/release.sh`.
+to exercise the agent protocol on loopback. Install `zbarimg` to verify
+that the QR code decodes to the session link. CI requires it on Linux.
+
+The [CI workflow](.github/workflows/ci.yml) runs the receiver on Linux and
+macOS. On Linux it also runs [a Chromium test](scripts/browser.py) at phone
+and desktop widths. The browser requests approval, retries after denial
+and checks the saved files. Playwright is only needed for this test.
+
+On Linux, run `./scripts/test-release.sh` to build all four archives in a
+temporary directory, check their contents and test the generated installer
+against local downloads. It uses a temporary home directory. Set
+`RELEASE_TAG` to the intended tag to check it against `recv --version`.
+
+Build release archives and checksums with `./scripts/release.sh`. CI checks
+tag pushes but does not publish releases. Before publishing, verify that
+all three jobs passed for the tagged commit.
 
 ## License
 

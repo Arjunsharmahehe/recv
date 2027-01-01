@@ -1,19 +1,66 @@
 name: CI
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
+
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
+      - run: go mod verify
       - run: go vet ./...
-      - run: go test -race ./...
-      - run: go build -o recv .
+      - run: go test -race -shuffle=on -timeout=2m ./...
+      - run: go build -trimpath -o recv .
+      - name: Enable QR decoding
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zbar-tools
+          command -v zbarimg
       - run: python3 scripts/smoke.py ./recv
+      - name: Test browser denial, retry and transfer
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser"
+          source "$RUNNER_TEMP/browser/bin/activate"
+          python -m pip install playwright==1.66.1
+          python -m playwright install --only-shell chromium
+          python scripts/browser.py ./recv
+
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Check formatting, module files and shell scripts
+        run: |
+          unformatted=$(gofmt -l *.go)
+          if [[ -n "$unformatted" ]]; then echo "$unformatted"; exit 1; fi
+          go mod tidy -diff
+          shellcheck install.sh scripts/*.sh
+      - run: go test ./...
+      - name: Verify archives and install on the minimum Go version
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: ./scripts/test-release.sh

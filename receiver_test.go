@@ -128,3 +128,43 @@ func TestInvalidUploads(t *testing.T) {
 		})
 	}
 }
+
+func TestConcurrentTicketUse(t *testing.T) {
+	s := &receiver{dir: t.TempDir(), out: io.Discard, active: &batch{
+		ip: "192.0.2.1", files: []file{{".env", 3}}, total: 3,
+		key: "approved", expires: time.Now().Add(time.Minute),
+	}}
+	original := filepath.Join(t.TempDir(), "original")
+	if err := os.WriteFile(original, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(s.dir, ".env")
+	if err := os.Symlink(original, link); err != nil {
+		t.Fatal(err)
+	}
+
+	start := make(chan struct{})
+	results := make(chan int, 8)
+	for range cap(results) {
+		go func() {
+			<-start
+			results <- request(s, "upload", "new", "approved").Code
+		}()
+	}
+	close(start)
+	counts := make(map[int]int)
+	for range cap(results) {
+		counts[<-results]++
+	}
+	if counts[204] != 1 || counts[403] != cap(results)-1 {
+		t.Fatalf("unexpected upload responses: %v", counts)
+	}
+	if target, err := os.Readlink(link); err != nil || target != original {
+		t.Fatalf("existing symlink changed: %q, %v", target, err)
+	}
+	for path, want := range map[string]string{original: "keep", filepath.Join(s.dir, ".env (1)"): "new"} {
+		if data, err := os.ReadFile(path); err != nil || string(data) != want {
+			t.Fatalf("unexpected contents of %s: %q, %v", path, data, err)
+		}
+	}
+}

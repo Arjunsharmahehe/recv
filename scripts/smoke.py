@@ -51,17 +51,25 @@ with tempfile.TemporaryDirectory() as tmp:
         assert digest == bytes.fromhex(ready["fingerprint_sha256"])
         context = ssl.create_default_context(cadata=cert)
 
-        def request(route, data=None, ticket=""):
-            req = urllib.request.Request(url + route, data, {"Origin": origin, "X-Ticket": ticket})
+        def request(route, data=None, ticket="", *, base=url, headers=None):
+            req = urllib.request.Request(base + route, data, {"X-Ticket": ticket})
+            for name, value in ({"Origin": origin} if headers is None else headers).items():
+                req.add_header(name, value)
             try:
                 with urllib.request.urlopen(req, context=context, timeout=8) as response:
                     return response.status, response.read()
             except urllib.error.HTTPError as error:
                 return error.code, b""
 
-        assert request("")[0] == 200
+        assert request("/", base=origin)[0] == 404
+        assert request("/wrong-session/", base=origin)[0] == 404
+        assert request("", headers={"Host": "other.invalid"})[0] == 404
+        assert request("") == (200, Path("index.html").read_bytes())
+        assert request("commit-mono.woff2") == (200, Path("commit-mono.woff2").read_bytes())
         event("connected")
         offer = b'[{"name":"example.txt","size":3}]'
+        for headers in ({}, {"Origin": "null"}, {"Origin": "https://other.invalid"}):
+            assert request("offer", offer, headers=headers)[0] == 403
         with concurrent.futures.ThreadPoolExecutor() as pool:
             first = pool.submit(request, "offer", offer)
             old = event("offer")["id"]
@@ -78,6 +86,8 @@ with tempfile.TemporaryDirectory() as tmp:
             event("approved")
             status, key = second.result()
             assert status == 200
+            assert request("upload", b"abc", key.decode(), headers={})[0] == 403
+            assert not list(inbox.iterdir())
             assert request("upload", b"abc", key.decode())[0] == 204
             saved = event("saved")
             assert Path(saved["path"]) == inbox / "example.txt"
