@@ -1,6 +1,7 @@
 """Exercise the release binary's agent protocol on loopback only."""
 import concurrent.futures
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -10,8 +11,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
-import urllib.error
-import urllib.request
+from urllib.parse import urlsplit
 
 if os.name != "nt":
     signal.alarm(30)
@@ -57,14 +57,18 @@ with tempfile.TemporaryDirectory() as tmp:
         context = ssl.create_default_context(cadata=cert)
 
         def request(route, data=None, ticket="", *, base=url, headers=None):
-            req = urllib.request.Request(base + route, data, {"X-Ticket": ticket})
-            for name, value in ({"Origin": origin} if headers is None else headers).items():
-                req.add_header(name, value)
+            # urllib forces Connection: close. On Windows, a close with an
+            # unread POST body can reset the socket before the 403 arrives.
+            # Use HTTP/1.1 defaults and close only after reading the response.
+            conn = http.client.HTTPSConnection("127.0.0.1", port, context=context, timeout=8)
+            fields = {"Origin": origin} if headers is None else headers
             try:
-                with urllib.request.urlopen(req, context=context, timeout=8) as response:
+                conn.request("GET" if data is None else "POST", urlsplit(base + route).path,
+                             body=data, headers={"X-Ticket": ticket, **fields})
+                with conn.getresponse() as response:
                     return response.status, response.read()
-            except urllib.error.HTTPError as error:
-                return error.code, b""
+            finally:
+                conn.close()
 
         assert request("/", base=origin)[0] == 404
         assert request("/wrong-session/", base=origin)[0] == 404
