@@ -1,3 +1,18 @@
+# recv v0.3.0
+
+## Shorter URLs and faster transfers
+
+Session links now end in a four-character code like `/k7mp/`. Type the link or scan the QR code. Repeated incorrect guesses are rate limited. HTTPS, manual approval, one-use upload tickets and overwrite protection remain in place.
+
+- A 256 MiB Chromium upload reached 1.9× the previous throughput over loopback HTTPS. Wi-Fi speeds depend on your network and devices.
+- Saving a 1 KiB file allocated 99% fewer bytes.
+- Saving 100 files with the same name was 3.3× faster.
+- The Linux x64 executable was 7.7% smaller.
+
+See the [benchmark results](https://github.com/Arjunsharmahehe/recv/blob/v0.3.0/PERFORMANCE.md) for test conditions and reproduction steps.
+
+Run `recv update` to upgrade a standard installation from v0.1.2 or later.
+
 # recv v0.2.0
 
 ## Native Windows receiver

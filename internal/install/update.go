@@ -17,7 +17,7 @@ import (
 )
 
 // Version is the current recv release.
-const Version = "0.2.0"
+const Version = "0.3.0"
 
 const latestRelease = "https://api.github.com/repos/Arjunsharmahehe/recv/releases/latest"
 
