@@ -33,7 +33,7 @@ For example, on Linux x86-64, from the download directory:
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
 mkdir recv-install
-tar -xzf recv_0.1.1_linux_amd64.tar.gz -C recv-install
+tar -xzf recv_0.1.2_linux_amd64.tar.gz -C recv-install
 ./recv-install/install.sh
 ```
 
@@ -47,6 +47,18 @@ skill directory, copy the included `skills/recv` folder there.
 Every binary embeds the skill. For a manually copied binary, run
 `recv --install-skill` to register it. The installer preserves differing
 skill files. Back up a customized skill before replacing it.
+
+## Update
+
+Run `recv update` to check GitHub for a newer stable release. This command
+works with the standard installation at `~/.local/bin/recv`. It verifies
+the archive against GitHub's SHA-256 digest, checks the binary version,
+then replaces the executable atomically. Locally edited skills are preserved.
+Normal transfers never check for updates.
+
+On v0.1.1 or earlier, rerun the install command above once to enable
+self-update support. Older versions interpret `update` as a
+directory. Use `recv ./update` to receive files into a directory with that name.
 
 ## Run
 

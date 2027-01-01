@@ -45,6 +45,17 @@ cp "$DIST_DIR/$name" "$8"
 if [ "${CORRUPT:-}" = yes ]; then printf x >> "$8"; fi
 STUB
 chmod +x "$root/curl"
+cat > "$root/uname" <<'STUB'
+#!/bin/sh
+echo MINGW64_NT-10.0
+STUB
+chmod +x "$root/uname"
+if sh < "$DIST_DIR/install.sh" 2>"$root/error"; then
+  echo "Unexpected Windows installation" >&2
+  exit 1
+fi
+grep -q 'Windows has not been released yet' "$root/error"
+rm "$root/uname"
 if CORRUPT=yes sh < "$DIST_DIR/install.sh" 2>"$root/error"; then
   echo "Accepted corrupted download" >&2
   exit 1

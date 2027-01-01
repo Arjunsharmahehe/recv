@@ -13,7 +13,7 @@ import (
 	"github.com/skip2/go-qrcode"
 )
 
-const version = "0.1.1"
+const version = "0.1.2"
 
 //go:embed skills/recv/SKILL.md
 var skill []byte
