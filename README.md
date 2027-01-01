@@ -1,0 +1,156 @@
+# recv
+
+**Receive files from a browser on your LAN. Approve each batch in the terminal or through an agent.**
+
+Run `recv . --once`, scan the QR, and choose files on the other device.
+Review the names and sizes before the sender uploads anything beyond that
+metadata. The receiver exits after one successful batch. No sender app,
+account, hosted relay or internet connection is required.
+
+## Install
+
+Download the archive for your **receiver** and `SHA256SUMS` from
+[GitHub Releases](https://github.com/Arjunsharmahehe/recv/releases/latest).
+Choose `linux` or `darwin` (macOS), and `amd64` (Intel/AMD) or `arm64`
+(Apple silicon or ARM64 Linux). Windows, Android and iOS can send from a browser.
+
+For example, on Linux x86-64, from the download directory:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+mkdir recv-install
+tar -xzf recv_0.1.0_linux_amd64.tar.gz -C recv-install
+./recv-install/install.sh
+```
+
+Check that the archive reports OK before extracting. On macOS use
+`shasum -a 256 <archive>` and compare to the corresponding checksum.
+The installer adds `~/.local/bin/recv` and a user-global agent skill at
+`~/.agents/skills/recv/SKILL.md`. No sudo required. Keep `~/.local/bin`
+on PATH. Restart your agent to refresh skill discovery. If using a different
+skill directory, copy the included `skills/recv` folder there.
+
+Every binary embeds the skill. For a manually copied binary, run
+`recv --install-skill` to register it. The installer preserves differing
+skill files. Back up a customized skill before replacing it.
+
+## Run
+
+```sh
+recv
+recv . --once
+recv ~/Incoming --timeout 10m --max-size 2G
+recv --doctor
+recv -p 8787 -d ~/Incoming
+recv --bind 192.168.1.10 -p 0 -d .
+```
+
+Run one command at a time. The default port is 8000. Port 0 selects a free
+port. Files go to `~/Downloads/recv` by default. Use a private local
+directory on a filesystem that supports hard links. Avoid project folders
+where a new .env or other configuration file could be loaded automatically.
+
+1. Share the full printed URL or scan the QR code. A new URL and certificate are generated
+   on each launch. Keep the terminal open.
+2. Expect a browser warning for the temporary self-signed HTTPS certificate.
+   Compare the browser's SHA-256 certificate fingerprint with the terminal
+   over a trusted channel before proceeding. If you can't verify it, avoid
+   sending secrets. Restart the receiver after 24 hours to renew the certificate.
+3. Choose files and click **Request approval**. The browser sends names
+   and sizes. Check the sender IP and every filename in the terminal.
+4. Type the displayed four characters and press Enter to accept the batch.
+   Enter alone or any other answer declines. Ctrl+C stops the receiver.
+
+If the page won't open, check the printed address, Wi-Fi client isolation,
+and inbound firewall settings. Use `--bind` to choose the right local address
+when multiple adapters are active. Don't forward this port through a router.
+
+## Agent handoff
+
+Ask your agent to “Use recv to get one screenshot from my phone and inspect it.”
+The [skill](skills/recv/SKILL.md) covers the handoff and connection diagnostics.
+The agent needs an interactive process on a machine reachable from your device.
+
+```sh
+recv --agent --max-size 20M "$(mktemp -d)"
+```
+
+- Read one JSON object per line from stdout. Diagnostics go to stderr.
+  Keep stdin open. Closing it ends the session.
+- Display the local `qr_path` from `ready` and the `fingerprint_sha256`.
+  The URL and QR grant access to the offer page. Keep them private.
+  The PNG is removed on normal exit. Use `--no-qr` for URL only.
+- A page visit emits `connected`. Each `offer` contains `id`, `ip`,
+  `files` (names and sizes), and total `bytes`. For a matching request,
+  write `approve <id>` plus newline to stdin. Otherwise write `deny <id>`.
+  An incorrect ID emits `invalid_decision` and leaves the prompt open.
+- Expect `approved`, then one `saved` per final path, then `complete` and
+  `stopped`. Only `complete` confirms success. A denial, cancellation,
+  expiry or failed upload allows a retry. Agent mode forces one successful
+  batch and disables desktop alerts. Use `recv --doctor` separately.
+
+## Options and controls
+
+| Option | Behavior |
+| --- | --- |
+| Directory argument or `-d`, `--dir` | Save here. Flags may come before or after the directory. |
+| `-p`, `--port`, `--bind` | Choose a TCP port or local private IPv4 address. |
+| `--once` | Exit after the first successful batch. Declined or interrupted transfers don't count. |
+| `--timeout 10m` | Stop after inactivity (default 15 minutes, 0 disables). Active requests and uploads keep the process open. |
+| `--max-size 2G` | Batch limit in bytes or binary K/M/G/T units. Default and maximum 1T. |
+| `--simple` | Approve with y or Y. Enter still declines. |
+| `--no-qr` | Hide the QR code. |
+| `--no-notify` | Disable optional desktop alerts via notify-send. Alerts include count and sender IP only. |
+| `--doctor` | Test local binding, directory writes, hard links and available space. Report UFW configuration where available. |
+
+Diagnostics create the destination if needed and remove the test files.
+They never change firewall rules. A UFW hint does not mean the port is blocked.
+Use the suggested command only if necessary and on a trusted network.
+
+The sender can see local image previews, an approval countdown, transfer
+speed, estimated time remaining and a completion screen. Matching names,
+sizes and modification dates are treated as duplicate selections. Send
+matching files separately if their contents differ. Cancellation works
+during approval or upload. Once the receiver is finishing the save, wait
+for confirmation. The terminal shows progress interactively. Set NO_COLOR
+to suppress title color.
+
+## Transfer behavior
+
+- Up to 12 offer attempts per minute per IP. The terminal flags hidden
+  files and common executable extensions. These warnings can't verify contents.
+  Free space is checked before the prompt and again on approval. Space is
+  not reserved, so concurrent disk usage can still interrupt a transfer.
+- One batch at a time, up to 100 files and 1 TiB total. Approval expires
+  after five minutes. The browser has one minute to start an approved upload.
+- The browser sends a single binary request with a one-use ticket tied to
+  the requesting IP. The receiver checks its length and splits the stream
+  using the approved sizes, with a 256 KiB copy buffer.
+- Temporary files are staged in the destination. After receiving the body,
+  the receiver links each file into place without overwriting existing names.
+  Duplicates get numbered suffixes. On Unix, new files are owner-only.
+  A filesystem error during publication can leave some complete files saved.
+  After a crash, the next launch in the same destination tries to
+  clean private staging directories from exited receiver processes. It
+  leaves unrelated files and legacy loose .part-* files alone.
+- The server provides no file listing or download route. Anyone on the
+  subnet with the session link can request approval. Names and sizes are
+  sender-provided and cannot establish file contents or sender identity.
+  Only accept expected transfers from people you trust.
+
+## Build and install
+
+Use Go 1.24+ on Linux or macOS. QR generation uses [go-qrcode](https://github.com/skip2/go-qrcode), compiled into the executable.
+
+```sh
+go build -trimpath -ldflags="-s -w" -o recv .
+./install.sh
+```
+
+Run `go test -race ./...`, `go vet ./...` and `python3 scripts/smoke.py ./recv`
+to exercise the agent protocol on loopback. Build release archives and
+checksums on Linux with `./scripts/release.sh`.
+
+## License
+
+[MIT](LICENSE). See [third-party notices](THIRD_PARTY_LICENSES).

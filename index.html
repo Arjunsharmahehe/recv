@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Send files · recv</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f8fc;color:#18243d;font:16px/1.5 system-ui,sans-serif}
+main{width:min(560px,92%);margin:clamp(24px,9vh,100px) auto}
+header,li,footer{display:flex;align-items:center;gap:12px}
+header{font-weight:700;letter-spacing:-.4px;margin:0 4px 24px}
+small{font-size:13px;font-weight:500;color:#576780;letter-spacing:0}
+header small{margin-left:auto}
+section{border:1px solid #dfe5ee;background:white;border-radius:22px;padding:clamp(18px,5vw,36px);box-shadow:0 8px 30px #19376308}
+h1{font-size:30px;letter-spacing:-1px;margin:0}
+p{color:#596780;font-size:15px;margin:5px 0 24px}
+button{cursor:pointer;font:inherit;color:inherit;border:none;background:none;border-radius:11px;padding:10px}
+button:disabled{cursor:default;opacity:.6}
+#drop{display:grid;justify-items:center;width:100%;padding:32px 8px;background:#f5f8ff;border:1.5px dashed #99b4ef;border-radius:15px;gap:8px}
+#drop:hover,#drop.over{background:#e8f0ff;border-color:#265adc}
+#drop svg{margin-bottom:10px}
+#drop span,#send{background:#245be0;color:white;padding:12px 22px;font-weight:600;font-size:15px;border-radius:10px}
+#send:hover,#drop:hover span{background:#194cc7}
+ul{padding:0;margin:0;max-height:32vh;overflow:auto}
+li{border-bottom:1px solid #e5eaf2;padding:9px 0;font-size:14px}
+li span{overflow-wrap:anywhere;flex:1}
+li button{font-size:20px;line-height:1}
+footer{justify-content:space-between;margin-top:20px}
+[hidden]{display:none!important}
+output{display:block;font-size:14px;margin-top:16px;color:#224eab}
+output:empty{display:none}
+progress{width:100%;accent-color:#245be0}
+li img{width:42px;height:42px;object-fit:cover;border-radius:8px}
+#cancel,#again{margin-top:14px;font-weight:600;background:#edf2ff;color:#164bc5;width:100%;min-height:46px}
+#cancel{color:#a33233;background:#fff1ef}
+#success{text-align:center;padding:22px 0}
+#success h1:before{content:"✓";display:block;background:#d9f8ec;color:#087750;width:52px;border-radius:50%;margin:0 auto 14px;line-height:52px}
+#success p{margin-bottom:8px}
+#drop.compact{padding:10px}
+#drop.compact svg,#drop.compact small{display:none}
+#drop.compact span{background:none;color:#245be0;padding:4px}
+li button{min-width:44px;min-height:44px}
+@media(max-width:460px){
+ main{margin:20px auto}
+ h1{font-size:26px}
+ footer{flex-direction:column;align-items:stretch;text-align:center}
+ #send{min-height:48px}
+ ul{max-height:36dvh}
+ li{gap:7px}
+}
+@media(prefers-color-scheme:dark){
+ body{background:#101521;color:#eef3ff}
+ section{background:#192132;border-color:#2c3b55}
+ p,small{color:#bac7dc}
+ #drop,#again{background:#202f4b;border-color:#5d80c9}
+ #drop:hover,#drop.over{background:#25395e}
+ #again,output,#drop.compact span{color:#a6c6ff}
+ li{border-color:#31415d}
+ #cancel{background:#472933;color:#ffbabc}
+}
+</style>
+<main>
+<header><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" fill="#245be0" rx="10"/><path d="M17 7v13m-5-5 5 5 5-5M8 20v5h18v-5" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>recv<small>Local network</small></header>
+<section>
+<div id="form">
+<h1>Send files</h1>
+<p>The receiver will see the names and sizes first. Files stay on this device until they approve.</p>
+<input type="file" multiple hidden id="picker">
+<button id="drop">
+<svg width="108" height="84" viewBox="0 0 108 84" aria-hidden="true">
+<path fill="#3265db" d="M8 26q0-7 7-7h26l9 8h41q7 0 7 7v39H8Z"/>
+<g transform="rotate(-10 54 42)"><rect x="26" y="8" width="52" height="60" rx="5" fill="#c9dcff" stroke="#709af6"/></g>
+<g transform="rotate(8 55 41)"><rect x="34" y="5" width="46" height="62" rx="5" fill="white" stroke="#88aef7"/><path d="M43 16h27M43 23h21" stroke="#bbd1fb" stroke-width="3" stroke-linecap="round"/></g>
+<path fill="#6395ff" d="M5 41q-1-6 6-6h86q7 0 6 6l-5 32q-1 6-8 6H18q-7 0-8-6Z"/>
+<path d="M54 66V47m-8 8 8-8 8 8" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<span>Choose files</span><small>or drop them here</small>
+</button>
+<ul id="list"></ul>
+<footer hidden id="actions"><small id="total"></small><button id="send">Request approval</button></footer>
+<button id="cancel" hidden>Cancel transfer</button>
+</div>
+<div id="success" hidden><h1>Transfer complete</h1><p id="summary"></p><button id="again">Send more files</button></div>
+<output id="status" aria-live="polite"></output>
+<progress hidden max="100" id="meter"></progress>
+</section>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const picker=$('picker'), drop=$('drop'), list=$('list'), send=$('send'), meter=$('meter')
+const message=$('status'),cancel=$('cancel')
+let files=[], current=null
+function size(n){
+ const i=Math.max(0,Math.min(4,Math.floor(Math.log2(n||1)/10)))
+ return (n/1024**i).toFixed(i?1:0)+' '+['B','KiB','MiB','GiB','TiB'][i]
+}
+function duration(seconds){
+ const n=Math.max(0,Math.ceil(seconds))
+ return Math.floor(n/60)+'m '+n%60+'s'
+}
+function total(){return files.reduce((s,f)=>s+f.size,0)}
+function render(){
+ list.querySelectorAll('img').forEach(img=>URL.revokeObjectURL(img.src))
+ list.replaceChildren()
+ files.forEach((f,i)=>{
+  const row=document.createElement('li'), name=document.createElement('span'), bytes=document.createElement('small'), remove=document.createElement('button')
+  if(/^image\/(jpeg|png|webp|gif|avif)$/.test(f.type)){
+   const img=new Image()
+   img.alt=''
+   img.loading='lazy'
+   img.onerror=()=>{URL.revokeObjectURL(img.src);img.remove()}
+   img.src=URL.createObjectURL(f)
+   row.append(img)
+  }
+  name.textContent=f.name
+  bytes.textContent=size(f.size)
+  remove.textContent='×'
+  remove.setAttribute('aria-label','Remove '+f.name)
+  remove.disabled=!!current
+  remove.onclick=()=>{files.splice(i,1);message.textContent='';render()}
+  row.append(name,bytes,remove)
+  list.append(row)
+ })
+ drop.classList.toggle('compact',!!files.length)
+ drop.querySelector('span').textContent=files.length?'Add files':'Choose files'
+ $('actions').hidden=!files.length
+ $('total').textContent=files.length+' selected · '+size(total())
+ send.hidden=drop.hidden=!!current
+ cancel.hidden=!current
+}
+function add(items){
+ if(current)return
+ $('success').hidden=true
+ $('form').hidden=false
+ let duplicates=0,over=false
+ for(const f of items){
+  if(files.some(old=>old.name===f.name && old.size===f.size && old.lastModified===f.lastModified)){duplicates++;continue}
+  if(files.length===100){over=true;break}
+  files.push(f)
+ }
+ message.textContent=over?'Only 100 files can be selected at a time.':duplicates?'Skipped '+duplicates+' duplicate selection(s) with matching name, size and date.':''
+ render()
+}
+drop.onclick=()=>picker.click()
+picker.onchange=()=>{add(picker.files);picker.value=''}
+window.ondragover=e=>{e.preventDefault();drop.classList.add('over')}
+window.ondragleave=()=>drop.classList.remove('over')
+window.ondrop=e=>{e.preventDefault();drop.classList.remove('over');add(e.dataTransfer.files)}
+function upload(ticket,signal){
+ return new Promise((resolve,reject)=>{
+  const req=new XMLHttpRequest(), start=performance.now()
+  req.open('POST','upload')
+  req.setRequestHeader('X-Ticket',ticket)
+  req.upload.onprogress=e=>{
+   const rate=e.loaded*1000/Math.max(1,performance.now()-start)
+   meter.value=100*e.loaded/(e.total||1)
+   message.textContent='Sending '+size(e.loaded)+' of '+size(e.total)+' · '+size(rate)+'/s'+(rate?' · '+duration((e.total-e.loaded)/rate)+' left':'')
+  }
+  req.upload.onload=()=>{message.textContent='Waiting for the receiver to finish saving…';cancel.hidden=true}
+  req.onload=()=>req.status===204?resolve(req.getResponseHeader("X-Session-Ended")==="yes"):reject(new Error(req.responseText))
+  req.onerror=()=>reject(new Error('Connection lost. Check with the receiver.'))
+  req.onabort=()=>reject(new Error('Upload stopped. Check with the receiver.'))
+  signal.addEventListener('abort',()=>req.abort(),{once:true})
+  req.send(new Blob(files))
+ })
+}
+cancel.onclick=()=>current?.abort()
+$('again').onclick=()=>{ $('success').hidden=true; $('form').hidden=false;drop.focus() }
+send.onclick=async()=>{
+ current=new AbortController()
+ const signal=current.signal
+ render()
+ const deadline=Date.now()+300000
+ const tick=()=>message.textContent='Waiting for approval · '+duration((deadline-Date.now())/1000)+' left'
+ tick()
+ const timer=setInterval(tick,1000)
+ try{
+  const response=await fetch('offer',{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(files.map(({name,size})=>({name,size})))})
+  const ticket=await response.text()
+  clearInterval(timer)
+  if(!response.ok)throw new Error(ticket)
+  signal.throwIfAborted()
+  meter.value=0
+  meter.hidden=false
+  message.textContent='Starting transfer…'
+  const ended=await upload(ticket,signal)
+  $('again').hidden=ended
+  message.textContent=''
+  $('form').hidden=true
+  $('success').hidden=false
+  $('summary').textContent=files.length+(files.length===1?' file':' files')+' saved · '+size(total())+(ended?' · Session ended':'')
+  files=[]
+ }catch(err){message.textContent=signal.aborted?'Transfer cancelled.':err.message}
+ finally{clearInterval(timer);current=null;meter.hidden=true;render()}
+}
+</script>
+</html>
