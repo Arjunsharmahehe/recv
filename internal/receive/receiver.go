@@ -232,13 +232,18 @@ func (s *receiver) save(body io.Reader, batch *batch, control *http.ResponseCont
 	start := time.Now()
 	var last time.Time
 	var done int64
-	var staged []string
+	staged := make([]string, 0, len(files))
 	defer func() {
 		for _, p := range staged {
 			os.Remove(p)
 		}
 	}()
-	buf := make([]byte, 256*1024)
+	// Reuse one buffer across the batch, sized for the largest file.
+	var largest int64
+	for _, f := range files {
+		largest = max(largest, f.Size)
+	}
+	buf := make([]byte, min(largest, 256<<10))
 	for _, f := range files {
 		tmp, err := os.CreateTemp(stage, ".part-*")
 		if err != nil {
@@ -271,24 +276,35 @@ func (s *receiver) save(body io.Reader, batch *batch, control *http.ResponseCont
 	if s.interactive && done > 0 {
 		fmt.Fprintln(s.out)
 	}
+	// Remember the next suffix per original name so a batch of identically
+	// named files doesn't retry every earlier link. Link still arbitrates
+	// collisions with existing files and concurrent writers.
+	next := make(map[string]int)
 	for i, f := range files {
-		name := f.Name
-		ext := filepath.Ext(name)
-		if ext == name {
+		ext := filepath.Ext(f.Name)
+		if ext == f.Name {
 			ext = ""
 		}
-		for n := 1; ; n++ {
-			err := os.Link(staged[i], filepath.Join(s.dir, name))
-			if err == nil {
-				break
+		for n := next[f.Name]; ; n++ {
+			name := f.Name
+			if n > 0 {
+				name = fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(f.Name, ext), n, ext)
 			}
-			if !os.IsExist(err) {
+			path := filepath.Join(s.dir, name)
+			err := os.Link(staged[i], path)
+			if os.IsExist(err) {
+				continue
+			}
+			if err != nil {
 				return err
 			}
-			name = fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(f.Name, ext), n, ext)
+			next[f.Name] = n + 1
+			if s.events != nil {
+				s.events.emit("saved", map[string]any{"path": path, "size": f.Size, "id": batch.id})
+			}
+			fmt.Fprintf(s.out, "  Saved %q\n", name)
+			break
 		}
-		s.events.emit("saved", map[string]any{"path": filepath.Join(s.dir, name), "size": f.Size, "id": batch.id})
-		fmt.Fprintf(s.out, "  Saved %q\n", name)
 	}
 	return nil
 }

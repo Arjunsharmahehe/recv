@@ -57,6 +57,9 @@ with tempfile.TemporaryDirectory() as tmp:
         digest = hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert)).digest()
         assert digest == bytes.fromhex(ready["fingerprint_sha256"])
         context = ssl.create_default_context(cadata=cert)
+        # Offer both protocols like a browser. A release without HTTP/2
+        # support must not negotiate h2 and then reset the connection.
+        context.set_alpn_protocols(["h2", "http/1.1"])
 
         def request(route, data=None, ticket="", *, base=url, headers=None):
             # urllib forces Connection: close. On Windows, a close with an

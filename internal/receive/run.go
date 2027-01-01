@@ -148,14 +148,17 @@ func Run() {
 	if interactive && os.Getenv("NO_COLOR") == "" {
 		title = "\033[1;36m" + title + "\033[0m"
 	}
-	qr, err := qrcode.New(url, qrcode.Medium)
-	if err != nil {
-		log.Fatal(err)
+	var qr *qrcode.QRCode
+	if !*noQR {
+		qr, err = qrcode.New(url, qrcode.Medium)
+		if err != nil {
+			log.Fatal(err)
+		}
 	}
 	if *agent {
 		interactive = false
 		path := ""
-		if !*noQR {
+		if qr != nil {
 			path, err = qrImage(qr)
 			if err != nil {
 				log.Fatal(err)
@@ -174,7 +177,7 @@ func Run() {
 			fmt.Printf("  Idle exit   %s\n", *idle)
 		}
 		fmt.Printf("\n  %s\n\n", url)
-		if !*noQR {
+		if qr != nil {
 			fmt.Print("\033[97;40m", qr.ToSmallString(false), "\033[0m")
 		}
 		fmt.Printf("Verify the temporary certificate before continuing.\nSHA-256  %s\n\nWaiting for files. Press Ctrl+C to stop.\n", fingerprint)
@@ -197,7 +200,12 @@ func Run() {
 		stop()
 	}()
 
+	// One approved batch is one sequential request. HTTP/1.1 lets the
+	// handler read straight from TLS without HTTP/2 stream flow control.
+	var protocols http.Protocols
+	protocols.SetHTTP1(true)
 	server := &http.Server{
+		Protocols:         &protocols,
 		ErrorLog:          serverLogger(os.Stderr),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,

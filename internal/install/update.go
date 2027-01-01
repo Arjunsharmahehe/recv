@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -22,9 +24,17 @@ const latestRelease = "https://api.github.com/repos/Arjunsharmahehe/recv/release
 func newer(tag, current string) (bool, error) {
 	parse := func(s string) ([3]int, error) {
 		var v [3]int
-		_, err := fmt.Sscanf(s, "v%d.%d.%d", &v[0], &v[1], &v[2])
-		if err != nil || v[0] < 0 || v[1] < 0 || v[2] < 0 || fmt.Sprintf("v%d.%d.%d", v[0], v[1], v[2]) != s {
+		version, ok := strings.CutPrefix(s, "v")
+		parts := strings.SplitN(version, ".", 3)
+		if !ok || len(parts) != len(v) {
 			return v, fmt.Errorf("invalid release version %q", s)
+		}
+		for i, part := range parts {
+			n, err := strconv.Atoi(part)
+			if err != nil || n < 0 || strconv.Itoa(n) != part {
+				return v, fmt.Errorf("invalid release version %q", s)
+			}
+			v[i] = n
 		}
 		return v, nil
 	}
