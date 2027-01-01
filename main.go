@@ -31,6 +31,9 @@ import (
 //go:embed index.html
 var page []byte
 
+//go:embed commit-mono.woff2
+var monoFont []byte
+
 func localAddress(bind string) (*net.IPNet, error) {
 	interfaces, err := net.Interfaces()
 	if err != nil {

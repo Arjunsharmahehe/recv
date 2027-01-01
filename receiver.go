@@ -50,7 +50,12 @@ func peer(r *http.Request) string {
 func (s *receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; font-src 'self'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+	if r.Method == "GET" && r.URL.Path == "commit-mono.woff2" {
+		w.Header().Set("Content-Type", "font/woff2")
+		w.Write(monoFont)
+		return
+	}
 	if r.Method == "GET" && r.URL.Path == "" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(page)

@@ -4,77 +4,95 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Send files · recv</title>
 <style>
+@font-face{font-family:"Commit Mono";src:url("commit-mono.woff2") format("woff2");font-display:swap}
+:root{
+ color-scheme:dark;
+ --canvas:#14110d;--ink:#e8dfcc;--muted:#aaa092;--accent:#c9a87a;
+ --line:#40392f;--surface:#1c1812;--hover:#252018;--danger:#f2a189;
+}
+:root[data-theme=light]{
+ color-scheme:light;
+ --canvas:#f6f1e6;--ink:#292218;--muted:#726859;--accent:#885424;
+ --line:#c9beaa;--surface:#f0eadc;--hover:#eae1d0;--danger:#94321d;
+}
 *{box-sizing:border-box}
-body{margin:0;background:#f6f8fc;color:#18243d;font:16px/1.5 system-ui,sans-serif}
-main{width:min(560px,92%);margin:clamp(24px,9vh,100px) auto}
-header,li,footer{display:flex;align-items:center;gap:12px}
-header{font-weight:700;letter-spacing:-.4px;margin:0 4px 24px}
-small{font-size:13px;font-weight:500;color:#576780;letter-spacing:0}
-header small{margin-left:auto}
-section{border:1px solid #dfe5ee;background:white;border-radius:22px;padding:clamp(18px,5vw,36px);box-shadow:0 8px 30px #19376308}
-h1{font-size:30px;letter-spacing:-1px;margin:0}
-p{color:#596780;font-size:15px;margin:5px 0 24px}
-button{cursor:pointer;font:inherit;color:inherit;border:none;background:none;border-radius:11px;padding:10px}
-button:disabled{cursor:default;opacity:.6}
-#drop{display:grid;justify-items:center;width:100%;padding:32px 8px;background:#f5f8ff;border:1.5px dashed #99b4ef;border-radius:15px;gap:8px}
-#drop:hover,#drop.over{background:#e8f0ff;border-color:#265adc}
-#drop svg{margin-bottom:10px}
-#drop span,#send{background:#245be0;color:white;padding:12px 22px;font-weight:600;font-size:15px;border-radius:10px}
-#send:hover,#drop:hover span{background:#194cc7}
-ul{padding:0;margin:0;max-height:32vh;overflow:auto}
-li{border-bottom:1px solid #e5eaf2;padding:9px 0;font-size:14px}
-li span{overflow-wrap:anywhere;flex:1}
-li button{font-size:20px;line-height:1}
-footer{justify-content:space-between;margin-top:20px}
-[hidden]{display:none!important}
-output{display:block;font-size:14px;margin-top:16px;color:#224eab}
-output:empty{display:none}
-progress{width:100%;accent-color:#245be0}
-li img{width:42px;height:42px;object-fit:cover;border-radius:8px}
-#cancel,#again{margin-top:14px;font-weight:600;background:#edf2ff;color:#164bc5;width:100%;min-height:46px}
-#cancel{color:#a33233;background:#fff1ef}
-#success{text-align:center;padding:22px 0}
-#success h1:before{content:"✓";display:block;background:#d9f8ec;color:#087750;width:52px;border-radius:50%;margin:0 auto 14px;line-height:52px}
-#success p{margin-bottom:8px}
-#drop.compact{padding:10px}
+[hidden],output:empty{display:none!important}
+body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.5 "Commit Mono",ui-monospace,monospace}
+::selection{background:var(--accent);color:var(--canvas)}
+main{max-width:532px;min-height:100svh;margin:auto;padding:0 40px 44px;border-inline:1px solid var(--line)}
+header,li,footer,.brand{display:flex;align-items:center;gap:12px}
+header{padding-top:clamp(20px,6vh,64px);margin-bottom:32px}
+.brand{font-size:22px;letter-spacing:-.06em;gap:10px;margin-right:auto}
+.brand svg{color:var(--accent)}
+small,h1{font:inherit;color:var(--muted);font-size:14px;letter-spacing:.05em;text-transform:uppercase}
+header small{font-size:12px}
+h1{margin:0 0 14px}
+p{margin:0 0 26px;text-wrap:pretty}
+button{cursor:pointer;font:inherit;color:inherit;padding:0;border:0;background:none;min-height:44px}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+button:disabled{cursor:default;opacity:.5}
+#theme,li button{width:44px;flex:none;display:grid;place-items:center;margin-right:-12px;color:var(--muted)}
+#theme::before{content:"";width:14px;height:14px;border-radius:50%;border:1px solid;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+#theme:hover,li button:hover{color:var(--ink)}
+.wave{height:16px;margin:0 -40px 36px}
+.wave svg{display:block;color:var(--line);width:100%;height:100%}
+#drop{display:grid;width:100%;justify-items:center;gap:9px;background:var(--surface);border:1px dashed var(--muted);padding:42px 12px 36px}
+#drop:hover,#drop.over{background:var(--hover);border-color:var(--accent)}
+#drop svg{color:var(--accent);margin-bottom:14px}
+#drop span,#send,#again{background:var(--accent);color:var(--canvas);padding:11px 20px}
+#drop span:after,#send:after,#again:after{content:" →"}
+#drop:hover span,#send:hover,#again:hover{background:var(--ink)}
+#drop small,li small,footer small{text-transform:none;letter-spacing:0}
+#drop.compact{padding:0}
 #drop.compact svg,#drop.compact small{display:none}
-#drop.compact span{background:none;color:#245be0;padding:4px}
-li button{min-width:44px;min-height:44px}
-@media(max-width:460px){
- main{margin:20px auto}
- h1{font-size:26px}
- footer{flex-direction:column;align-items:stretch;text-align:center}
- #send{min-height:48px}
- ul{max-height:36dvh}
- li{gap:7px}
+#drop.compact span{color:var(--accent);background:none}
+#drop.compact span:after{content:" +"}
+ul{padding:0;margin:0;max-height:36vh;overflow:auto}
+li{border-bottom:1px solid var(--line);padding:10px 0;font-size:14px}
+li span{overflow-wrap:anywhere;flex:1}
+li img{width:42px;height:42px;object-fit:cover}
+li button{font-size:22px;margin:0}
+footer{justify-content:space-between;margin-top:24px;flex-wrap:wrap}
+#cancel{color:var(--danger);text-decoration:underline;text-underline-offset:4px}
+output{display:block;font-size:14px;margin-top:16px;color:var(--accent);overflow-wrap:anywhere}
+progress{width:100%;accent-color:var(--accent)}
+#success h1{color:var(--accent)}
+#success h1:before{content:"✓ "}
+aside{font-size:14px;color:var(--muted);margin-top:28px}
+aside span{color:var(--accent)}
+@media(max-width:532px){
+ main{border:0;padding-inline:24px}
+ .wave{margin-inline:-24px;margin-bottom:26px}
+ header{margin-bottom:20px}
+ footer{flex-direction:column;align-items:stretch}
+ li{gap:8px}
 }
-@media(prefers-color-scheme:dark){
- body{background:#101521;color:#eef3ff}
- section{background:#192132;border-color:#2c3b55}
- p,small{color:#bac7dc}
- #drop,#again{background:#202f4b;border-color:#5d80c9}
- #drop:hover,#drop.over{background:#25395e}
- #again,output,#drop.compact span{color:#a6c6ff}
- li{border-color:#31415d}
- #cancel{background:#472933;color:#ffbabc}
-}
+@media(pointer:coarse){#drop small{display:none}}
 </style>
 <main>
-<header><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" fill="#245be0" rx="10"/><path d="M17 7v13m-5-5 5 5 5-5M8 20v5h18v-5" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>recv<small>Local network</small></header>
+<header>
+ <div class="brand">
+  <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+   <circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M9 9v1m6-1v1m-7 4q4 6 8 0"/>
+  </svg>recv
+ </div>
+ <small>Local network</small>
+ <button id="theme" aria-label="Light paper theme" aria-pressed="false" title="Toggle paper theme"></button>
+</header>
+<div class="wave" aria-hidden="true">
+ <svg><pattern id="wave" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M0 8q4 6 8 0t8 0" stroke="currentColor" fill="none"/></pattern><rect width="100%" height="16" fill="url(#wave)"/></svg>
+</div>
 <section>
 <div id="form">
 <h1>Send files</h1>
-<p>The receiver will see the names and sizes first. Files stay on this device until they approve.</p>
+<p>The receiver sees file names and sizes first. Your files stay here until they approve.</p>
 <input type="file" multiple hidden id="picker">
 <button id="drop">
-<svg width="108" height="84" viewBox="0 0 108 84" aria-hidden="true">
-<path fill="#3265db" d="M8 26q0-7 7-7h26l9 8h41q7 0 7 7v39H8Z"/>
-<g transform="rotate(-10 54 42)"><rect x="26" y="8" width="52" height="60" rx="5" fill="#c9dcff" stroke="#709af6"/></g>
-<g transform="rotate(8 55 41)"><rect x="34" y="5" width="46" height="62" rx="5" fill="white" stroke="#88aef7"/><path d="M43 16h27M43 23h21" stroke="#bbd1fb" stroke-width="3" stroke-linecap="round"/></g>
-<path fill="#6395ff" d="M5 41q-1-6 6-6h86q7 0 6 6l-5 32q-1 6-8 6H18q-7 0-8-6Z"/>
-<path d="M54 66V47m-8 8 8-8 8 8" fill="none" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
-<span>Choose files</span><small>or drop them here</small>
+ <svg width="78" height="66" viewBox="0 0 26 22" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">
+  <path d="M12 0h2v2h2v2h2v2h2v2h-2V6h-2V4h-2v10h-2V4h-2v2H8v2H6V6h2V4h2V2h2Z"/>
+  <path d="M0 13h2v6h22v-6h2v8H0zM3 10h2v2H3zM21 10h2v2h-2z"/>
+ </svg>
+ <span>Choose files</span><small>or drop them here</small>
 </button>
 <ul id="list"></ul>
 <footer hidden id="actions"><small id="total"></small><button id="send">Request approval</button></footer>
@@ -82,11 +100,18 @@ li button{min-width:44px;min-height:44px}
 </div>
 <div id="success" hidden><h1>Transfer complete</h1><p id="summary"></p><button id="again">Send more files</button></div>
 <output id="status" aria-live="polite"></output>
-<progress hidden max="100" id="meter"></progress>
+<progress hidden max="100" id="meter" aria-label="Upload progress"></progress>
 </section>
+<aside><span>↳</span> Direct over HTTPS. No cloud storage.</aside>
 </main>
 <script>
 const $ = id => document.getElementById(id)
+const theme = $("theme")
+theme.onclick=()=>{
+ const light=document.documentElement.dataset.theme!=="light"
+ document.documentElement.dataset.theme=light?"light":"paper"
+ theme.setAttribute("aria-pressed",String(light))
+}
 const picker=$('picker'), drop=$('drop'), list=$('list'), send=$('send'), meter=$('meter')
 const message=$('status'),cancel=$('cancel')
 let files=[], current=null
